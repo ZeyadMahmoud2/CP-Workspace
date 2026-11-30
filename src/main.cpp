@@ -259,7 +259,61 @@ public:
     void setExtension(string extension) { Extension_ = extension; }
 };
 
-// 
+//Class category
+class clsCategory {
+private:
+    int Id_;
+    string Name_;
+    vector<clsTemplate> Templates_;
+
+public:
+    clsCategory(int id, string name) {
+        Id_ = id;
+        Name_ = name;
+    }
+
+    clsCategory(int id, string name, vector<clsTemplate> templates) {
+        Id_ = id;
+        Name_ = name;
+        Templates_ = templates;
+    }
+
+    int getId() { return Id_; }
+    string getName() { return Name_; }
+
+    vector<clsTemplate> getTemplates() {
+        return Templates_;
+    }
+
+    void setName(string name) {
+        Name_ = name;
+    }
+
+    void addTemplate(clsTemplate T) {
+        Templates_.push_back(T);
+    }
+
+    clsTemplate* getTemplate(string fullName) {
+        for (clsTemplate& T : Templates_) {
+            if (T.getFullName() == fullName) {
+                return &T;
+            }
+        }
+
+        return nullptr;
+    }
+
+    bool removeTemplate(string fullName) {
+        for (auto it = Templates_.begin(); it != Templates_.end(); it++) {
+            if (it->getFullName() == fullName) {
+                Templates_.erase(it);
+                return true;
+            }
+        }
+
+        return false;
+    }
+};
 
 int main() {
     init();
