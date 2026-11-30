@@ -315,6 +315,99 @@ public:
     }
 };
 
+// Class categories
+class clsCategories {
+private:
+    vector<clsCategory> Categories_;
+    int NextCategoryId_ = 1;
+
+public:
+    clsCategories() {}
+
+    clsCategories(int nextId, vector<clsCategory> categories) {
+        NextCategoryId_ = nextId;
+        Categories_ = categories;
+    }
+
+    int getNextCategoryId() {
+        return NextCategoryId_;
+    }
+
+    vector<clsCategory> getCategories() {
+        return Categories_;
+    }
+
+    clsCategory* getCategory(int id) {
+        for (clsCategory& C : Categories_) {
+            if (C.getId() == id) {
+                return &C;
+            }
+        }
+
+        return nullptr;
+    }
+
+    int addCategory(string name) {
+        clsCategory C(NextCategoryId_, name);
+        Categories_.push_back(C);
+
+        return NextCategoryId_++;
+    }
+
+    bool removeCategory(int id) {
+        for (auto it = Categories_.begin(); it != Categories_.end(); it++) {
+            if (it->getId() == id) {
+                Categories_.erase(it);
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+// Class needtoupsole
+class clsUpsolveReference {
+private:
+    string Date_;
+    int ProblemId_;
+
+public:
+    clsUpsolveReference(string date, int problemId) {
+        Date_ = date;
+        ProblemId_ = problemId;
+    }
+
+    string getDate() { return Date_; }
+    int getProblemId() { return ProblemId_; }
+};
+
+class clsNeedToUpsolve {
+private:
+    vector<clsUpsolveReference> Problems_;
+
+public:
+    vector<clsUpsolveReference> getProblems() {
+        return Problems_;
+    }
+
+    void addProblem(string date, int problemId) {
+        clsUpsolveReference P(date, problemId);
+        Problems_.push_back(P);
+    }
+
+    bool removeProblem(string date, int problemId) {
+        for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
+            if (it->getDate() == date &&
+                it->getProblemId() == problemId) {
+
+                Problems_.erase(it);
+                return true;
+                }
+        }
+
+        return false;
+    }
+};
 int main() {
     init();
     return 0;
