@@ -7,7 +7,7 @@
 using namespace std;
 namespace fs = filesystem;
 
-// Paths
+// Paths--------------------------------------------------------
 fs::path WORKSPACE;
 fs::path data_D()          { return WORKSPACE / "Data"; }
 fs::path T_dir()     { return WORKSPACE / "Data"    / "Templates"; }
@@ -16,7 +16,9 @@ fs::path idx_dir()       { return WORKSPACE / "Indexes"; }
 fs::path Tidx_dir()   { return WORKSPACE / "Indexes" / "Templates"; }
 fs::path Didx_dir()       { return WORKSPACE / "Indexes" / "DailyTracker"; }
 fs::path upsolve_dir() {return DT_dir() / "NeedToUpsolve.txt";}
-// Useful functions
+fs::path categories_data() {return T_dir() / "Categories.txt";}
+
+// Useful functions-------------------------------------------
 string getCurrentDate() {
     SYSTEMTIME currentTime;
     GetLocalTime(&currentTime);
@@ -27,20 +29,30 @@ string getCurrentDate() {
          << currentTime.wYear;
     return date.str();
 }
-// class FileSM to organize Files operations
+string normalizeText(string text) {
+    for (char& c : text) {
+        c = tolower(c);
+        if (c == ' ') {
+            c = '_';
+        }
+    }
+    return text;
+}
+// class FileSM to organize Files operations--------------------------------
 class clsFileSystemManager {
 public:
     static void createD(const fs::path& path) { fs::create_directories(path); }
     static void creatF(const fs::path& path) { ofstream file(path, ios::binary | ios::app); }
     static string readF(const fs::path& path) {
-        ifstream file(path);
+        ifstream file(path, ios::binary);
         stringstream buffer;
         buffer << file.rdbuf();
         return buffer.str();
     }
     static void writeF(const fs::path& path, const string& content) {
-        ofstream file(path);
-        file << content;
+        ofstream file(path, ios::binary | ios::trunc);
+        file.write(content.data(), static_cast<streamsize>(content.size()));
+        file.flush();
     }
     static void copyF(const fs::path& source, const fs::path& destination) { fs::copy_file(source, destination); }
     static void renameP(const fs::path& source, const fs::path& destination) { fs::rename(source, destination); }
@@ -48,7 +60,7 @@ public:
     static void deleteD(const fs::path& path) { fs::remove_all(path); }
 };
 
-// Init Workspace
+// Init Workspace--------------------------------------------------
 void init() {
     PWSTR rawPath = nullptr;
     HRESULT result = SHGetKnownFolderPath(
@@ -67,14 +79,12 @@ void init() {
     clsFileSystemManager::createD(Didx_dir());
     clsFileSystemManager::creatF(upsolve_dir());
     clsFileSystemManager::creatF(
-        Tidx_dir() / "Categories.txt"
-    );
+        Tidx_dir() / "Categories.txt");
+    clsFileSystemManager::creatF(categories_data());
     clsFileSystemManager::creatF(
         Didx_dir() / "Days.txt");
 }
-// Data Modles
-
-// Class Problem
+// Data Modles---------------------------------------------
 
 // Class Problem
 class clsProblem {
@@ -134,7 +144,6 @@ public:
 };
 
 // Class Day
-
 class clsDay {
 private:
     string Date_;
@@ -238,6 +247,104 @@ public:
         return true;
     }
 };
+class clsDayStorage {
+public:
+    static void saveDay(clsDay day) {
+        fs::path dayDir = DT_dir() / day.getDate();
+
+        clsFileSystemManager::createD(dayDir);
+
+        stringstream data;
+
+        data << day.getNextProblemId() << '\n';
+
+        vector<clsProblem> problems = day.getProblems();
+
+        for (clsProblem P : problems) {
+            data << "PROBLEM "
+                 << P.getId() << ' '
+                 << P.getState() << ' ';
+
+            if (P.getState() == "Upsolve") {
+                data << quoted(P.getLink()) << '\n';
+            }
+            else {
+                data << P.getTime() << ' '
+                     << quoted(P.getLink()) << ' '
+                     << quoted(P.getTopic()) << ' '
+                     << quoted(P.getNotes()) << '\n';
+            }
+        }
+
+
+        clsFileSystemManager::writeF(
+            dayDir / "Day.txt",
+            data.str()
+        );
+    }
+    static bool createDay() {
+        clsDay day;
+
+        fs::path dayFile = DT_dir() / day.getDate() / "Day.txt";
+
+        if (fs::exists(dayFile)) {
+            return false;
+        }
+
+        saveDay(day);
+
+        return true;
+    }
+
+    static clsDay loadDay(string date) {
+        string content = clsFileSystemManager::readF(
+            DT_dir() / date / "Day.txt"
+        );
+
+        stringstream data(content);
+
+        int nextId = 1;
+        data >> nextId;
+
+        string line;
+        getline(data, line);
+
+        vector<clsProblem> problems;
+
+        while (getline(data, line)) {
+            if (line.empty()) continue;
+
+            stringstream row(line);
+
+            string type, state, link, topic, notes;
+            int id, time;
+
+            if (!(row >> type >> id >> state)) continue;
+
+            if (type != "PROBLEM") continue;
+
+            if (state == "Upsolve") {
+                if (!(row >> quoted(link))) continue;
+
+                clsProblem P(id, link, 3);
+                problems.push_back(P);
+            }
+            else if (state == "Accepted" || state == "Hint") {
+                if (!(row >> time
+                          >> quoted(link)
+                          >> quoted(topic)
+                          >> quoted(notes))) continue;
+
+                int stateCode = (state == "Accepted" ? 1 : 2);
+
+                clsProblem P(id, link, stateCode, time, topic, notes);
+                problems.push_back(P);
+            }
+        }
+
+        return clsDay(date, nextId, problems);
+    }
+};
 
 // Class Template
 class clsTemplate {
@@ -258,6 +365,112 @@ public:
     void setName(string name) { Name_ = name; }
     void setExtension(string extension) { Extension_ = extension; }
 };
+class clsTemplateStorage {
+public:
+    static bool templateNameExists(string categoryName, string name) {
+        fs::path categoryPath = T_dir() / categoryName;
+
+        if (!fs::exists(categoryPath)) return false;
+
+        for (auto& entry : fs::directory_iterator(categoryPath)) {
+            if (entry.is_regular_file() &&
+                normalizeText(entry.path().stem().string()) == normalizeText(name)) {
+                return true;
+                }
+        }
+
+        return false;
+    }
+    static fs::path getTemplatePath(string categoryName, clsTemplate T) {
+        return T_dir() / categoryName / T.getFullName();
+    }
+
+    static vector<clsTemplate> loadTemplates(string categoryName) {
+        vector<clsTemplate> templates;
+
+        fs::path categoryPath = T_dir() / categoryName;
+
+        for (auto& entry : fs::directory_iterator(categoryPath)) {
+            if (entry.is_regular_file()) {
+                string name = entry.path().stem().string();
+                string extension = entry.path().extension().string();
+
+                clsTemplate T(name, extension);
+                templates.push_back(T);
+            }
+        }
+
+        return templates;
+    }
+
+    static bool createTemplate(string categoryName, clsTemplate T, string content) {
+        if (templateNameExists(categoryName, T.getName())) {
+            return false;
+        }
+
+        clsFileSystemManager::createD(T_dir() / categoryName);
+
+        clsFileSystemManager::writeF(
+            getTemplatePath(categoryName, T),
+            content
+        );
+
+        return true;
+    }
+    static bool copyTemplate(fs::path source, string categoryName, clsTemplate T) {
+        if (templateNameExists(categoryName, T.getName())) {
+            return false;
+        }
+
+        clsFileSystemManager::createD(T_dir() / categoryName);
+
+        clsFileSystemManager::copyF(
+            source,
+            getTemplatePath(categoryName, T)
+        );
+
+        return true;
+    }
+
+    static string readTemplate(string categoryName, clsTemplate T) {
+        return clsFileSystemManager::readF(
+            getTemplatePath(categoryName, T)
+        );
+    }
+
+    static void editTemplate(string categoryName, clsTemplate T, string content) {
+        clsFileSystemManager::writeF(
+            getTemplatePath(categoryName, T),
+            content
+        );
+    }
+    static bool renameTemplate(string categoryName, clsTemplate& T, string newName) {
+        if (normalizeText(T.getName()) == normalizeText(newName)) {
+            return true;
+        }
+
+        if (templateNameExists(categoryName, newName)) {
+            return false;
+        }
+
+        fs::path newPath = T_dir() / categoryName /
+                           (newName + T.getExtension());
+
+        clsFileSystemManager::renameP(
+            getTemplatePath(categoryName, T),
+            newPath
+        );
+
+        T.setName(newName);
+
+        return true;
+    }
+    static void deleteTemplate(string categoryName, clsTemplate T) {
+        clsFileSystemManager::deleteF(
+            getTemplatePath(categoryName, T)
+        );
+    }
+};
 
 //Class category
 class clsCategory {
@@ -271,6 +484,7 @@ public:
         Id_ = id;
         Name_ = name;
     }
+
 
     clsCategory(int id, string name, vector<clsTemplate> templates) {
         Id_ = id;
@@ -314,8 +528,6 @@ public:
         return false;
     }
 };
-
-// Class categories
 class clsCategories {
 private:
     vector<clsCategory> Categories_;
@@ -327,6 +539,15 @@ public:
     clsCategories(int nextId, vector<clsCategory> categories) {
         NextCategoryId_ = nextId;
         Categories_ = categories;
+    }
+    bool categoryNameExists(string name) {
+        for (clsCategory& C : Categories_) {
+            if (normalizeText(C.getName()) == normalizeText(name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     int getNextCategoryId() {
@@ -348,12 +569,15 @@ public:
     }
 
     int addCategory(string name) {
+        if (categoryNameExists(name)) {
+            return -1;
+        }
+
         clsCategory C(NextCategoryId_, name);
         Categories_.push_back(C);
 
         return NextCategoryId_++;
     }
-
     bool removeCategory(int id) {
         for (auto it = Categories_.begin(); it != Categories_.end(); it++) {
             if (it->getId() == id) {
@@ -362,6 +586,114 @@ public:
             }
         }
         return false;
+    }
+};
+class clsCategoriesStorage {
+public:
+    static void saveCategories(clsCategories categories) {
+        stringstream data;
+
+        data << categories.getNextCategoryId() << '\n';
+
+        vector<clsCategory> list = categories.getCategories();
+
+        for (clsCategory C : list) {
+            data << C.getId() << ' '
+                 << quoted(C.getName()) << '\n';
+        }
+
+        clsFileSystemManager::writeF(
+            categories_data(),
+            data.str()
+        );
+    }
+    static clsCategories loadCategories() {
+        string content = clsFileSystemManager::readF(categories_data());
+
+        stringstream data(content);
+
+        int nextId = 1;
+        data >> nextId;
+
+        vector<clsCategory> categories;
+
+        int id;
+        string name;
+
+        while (data >> id >> quoted(name)) {
+            vector<clsTemplate> templates;
+
+            fs::path categoryPath = T_dir() / name;
+
+            if (fs::exists(categoryPath)) {
+                templates = clsTemplateStorage::loadTemplates(name);
+            }
+
+            clsCategory C(id, name, templates);
+            categories.push_back(C);
+        }
+
+        return clsCategories(nextId, categories);
+    }
+    static int addCategory(clsCategories& categories, string name) {
+        int id = categories.addCategory(name);
+
+        if (id == -1) {
+            return -1;
+        }
+
+        clsFileSystemManager::createD(T_dir() / name);
+
+        saveCategories(categories);
+
+        return id;
+    }
+    static bool renameCategory(clsCategories& categories, int id, string newName) {
+        clsCategory* C = categories.getCategory(id);
+
+        if (C == nullptr) return false;
+
+        if (normalizeText(C->getName()) == normalizeText(newName)) {
+            return true;
+        }
+
+        if (categories.categoryNameExists(newName)) {
+            return false;
+        }
+
+        string oldName = C->getName();
+
+        fs::path oldPath = T_dir() / oldName;
+        fs::path newPath = T_dir() / newName;
+
+        if (fs::exists(oldPath)) {
+            clsFileSystemManager::renameP(oldPath, newPath);
+        }
+
+        C->setName(newName);
+
+        saveCategories(categories);
+
+        return true;
+    }
+    static bool deleteCategory(clsCategories& categories, int id) {
+        clsCategory* C = categories.getCategory(id);
+
+        if (C == nullptr) return false;
+
+        string name = C->getName();
+
+        fs::path categoryPath = T_dir() / name;
+
+        if (fs::exists(categoryPath)) {
+            clsFileSystemManager::deleteD(categoryPath);
+        }
+
+        categories.removeCategory(id);
+
+        saveCategories(categories);
+
+        return true;
     }
 };
 
@@ -380,7 +712,6 @@ public:
     string getDate() { return Date_; }
     int getProblemId() { return ProblemId_; }
 };
-
 class clsNeedToUpsolve {
 private:
     vector<clsUpsolveReference> Problems_;
@@ -390,11 +721,19 @@ public:
         return Problems_;
     }
 
-    void addProblem(string date, int problemId) {
+    bool addProblem(string date, int problemId) {
+        for (clsUpsolveReference& P : Problems_) {
+            if (P.getDate() == date &&
+                P.getProblemId() == problemId) {
+                return false;
+                }
+        }
+
         clsUpsolveReference P(date, problemId);
         Problems_.push_back(P);
-    }
 
+        return true;
+    }
     bool removeProblem(string date, int problemId) {
         for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
             if (it->getDate() == date &&
@@ -408,7 +747,113 @@ public:
         return false;
     }
 };
+class clsNeedToUpsolveStorage {
+public:
+    static void saveNeedToUpsolve(clsNeedToUpsolve upsolve) {
+        stringstream data;
+
+        vector<clsUpsolveReference> problems = upsolve.getProblems();
+
+        for (clsUpsolveReference P : problems) {
+            data << quoted(P.getDate()) << ' '
+                 << P.getProblemId() << '\n';
+        }
+
+        clsFileSystemManager::writeF(
+            upsolve_dir(),
+            data.str()
+        );
+    }
+
+    static clsNeedToUpsolve loadNeedToUpsolve() {
+        string content = clsFileSystemManager::readF(upsolve_dir());
+
+        stringstream data(content);
+
+        clsNeedToUpsolve upsolve;
+
+        string date;
+        int problemId;
+
+        while (data >> quoted(date) >> problemId) {
+            upsolve.addProblem(date, problemId);
+        }
+
+        return upsolve;
+    }
+};
+
+// main class
+// class Daily Tracker storage
+class clsDailyTrackerStorage {
+public:
+    static bool startDay() {
+        return clsDayStorage::createDay();
+    }
+    static int addProblem(clsDay& day, string link, int state,
+                      int time, string topic, string notes) {
+        int id = day.addProblem(link, state, time, topic, notes);
+        clsDayStorage::saveDay(day);
+        return id;
+    }
+    static bool removeFromNeedToUpsolve(clsNeedToUpsolve& upsolve,string date,int problemId) {
+        if (!upsolve.removeProblem(date, problemId)) {
+            return false;
+        }
+
+        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
+
+        return true;
+    }
+    static int addUpsolveProblem(clsDay& day,clsNeedToUpsolve& upsolve,string link) {
+        int id = day.addProblem(link, 3);
+        upsolve.addProblem(day.getDate(), id);
+        clsDayStorage::saveDay(day);
+        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
+
+        return id;
+    }
+    static bool editProblemTime(clsDay& day, int problemId, int time) {
+        if (!day.editProblemTime(problemId, time)) {
+            return false;
+        }
+
+        clsDayStorage::saveDay(day);
+        return true;
+    }
+
+    static bool editProblemTopic(clsDay& day, int problemId, string topic) {
+        if (!day.editProblemTopic(problemId, topic)) {
+            return false;
+        }
+
+        clsDayStorage::saveDay(day);
+        return true;
+    }
+
+    static bool editProblemNotes(clsDay& day, int problemId, string notes) {
+        if (!day.editProblemNotes(problemId, notes)) {
+            return false;
+        }
+
+        clsDayStorage::saveDay(day);
+        return true;
+    }
+    static bool removeProblem(clsDay& day, clsNeedToUpsolve& upsolve, int problemId) {
+        if (!day.removeProblem(problemId)) {
+            return false;
+        }
+
+        upsolve.removeProblem(day.getDate(), problemId);
+
+        clsDayStorage::saveDay(day);
+        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
+
+        return true;
+    }
+};
 int main() {
     init();
+
     return 0;
 }
