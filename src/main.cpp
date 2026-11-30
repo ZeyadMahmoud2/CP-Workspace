@@ -101,6 +101,26 @@ public:
         }
     }
 
+    clsProblem(int id, string link, int state, int time,
+               string topic, string notes) {
+        Id_ = id;
+        Link_ = link;
+
+        if (state == 1) {
+            State_ = "Accepted";
+        }
+        else if (state == 2) {
+            State_ = "Hint";
+        }
+        else {
+            State_ = "Upsolve";
+        }
+
+        Time_ = time;
+        Topic_ = topic;
+        notes_ = notes;
+    }
+
     int getId() { return Id_; }
     string getLink() { return Link_; }
     string getState() { return State_; }
@@ -114,6 +134,7 @@ public:
 };
 
 // Class Day
+
 class clsDay {
 private:
     string Date_;
@@ -138,29 +159,33 @@ public:
     string getDate() { return Date_; }
     int getNextProblemId() { return NextProblemId_; }
     int getProblemsCount() { return Problems_.size(); }
+
     vector<clsProblem> getProblems() {
         return Problems_;
     }
+
     clsProblem* getProblem(int id) {
         for (clsProblem& P : Problems_) {
             if (P.getId() == id) {
                 return &P;
             }
         }
+
         return nullptr;
     }
 
     int getTotalMinutes() {
         int total = 0;
+
         for (clsProblem& P : Problems_) {
             total += P.getTime();
         }
+
         return total;
     }
 
     int addProblem(string link, int state) {
         clsProblem P(NextProblemId_, link, state);
-
         Problems_.push_back(P);
 
         return NextProblemId_++;
@@ -168,11 +193,7 @@ public:
 
     int addProblem(string link, int state, int time,
                    string topic, string notes) {
-
-        clsProblem P(NextProblemId_, link, state);
-        P.setTime(time);
-        P.setTopic(topic);
-        P.setNotes(notes);
+        clsProblem P(NextProblemId_, link, state, time, topic, notes);
 
         Problems_.push_back(P);
 
@@ -218,6 +239,27 @@ public:
     }
 };
 
+// Class Template
+class clsTemplate {
+private:
+    string Name_;
+    string Extension_;
+
+public:
+    clsTemplate(string name, string extension) {
+        Name_ = name;
+        Extension_ = extension;
+    }
+
+    string getName() { return Name_; }
+    string getExtension() { return Extension_; }
+    string getFullName() { return Name_ + Extension_; }
+
+    void setName(string name) { Name_ = name; }
+    void setExtension(string extension) { Extension_ = extension; }
+};
+
+// 
 
 int main() {
     init();
