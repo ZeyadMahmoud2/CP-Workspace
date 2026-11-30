@@ -16,8 +16,19 @@ fs::path idx_dir()       { return WORKSPACE / "Indexes"; }
 fs::path Tidx_dir()   { return WORKSPACE / "Indexes" / "Templates"; }
 fs::path Didx_dir()       { return WORKSPACE / "Indexes" / "DailyTracker"; }
 fs::path upsolve_dir() {return DT_dir() / "NeedToUpsolve.txt";}
+// Useful functions
+string getCurrentDate() {
+    SYSTEMTIME currentTime;
+    GetLocalTime(&currentTime);
+    stringstream date;
+    date << setfill('0')
+         << setw(2) << currentTime.wDay << "-"
+         << setw(2) << currentTime.wMonth << "-"
+         << currentTime.wYear;
+    return date.str();
+}
 // class FileSM to organize Files operations
-class FileSystemManager {
+class clsFileSystemManager {
 public:
     static void createD(const fs::path& path) { fs::create_directories(path); }
     static void creatF(const fs::path& path) { ofstream file(path, ios::binary | ios::app); }
@@ -50,47 +61,164 @@ void init() {
     CoTaskMemFree(rawPath);
     WORKSPACE = desktopPath / L"CP Workspace";
     if (fs::exists(WORKSPACE)) {return;}
-    FileSystemManager::createD(T_dir());
-    FileSystemManager::createD(DT_dir());
-    FileSystemManager::createD(Tidx_dir());
-    FileSystemManager::createD(Didx_dir());
-    FileSystemManager::creatF(upsolve_dir());
-    FileSystemManager::creatF(
+    clsFileSystemManager::createD(T_dir());
+    clsFileSystemManager::createD(DT_dir());
+    clsFileSystemManager::createD(Tidx_dir());
+    clsFileSystemManager::createD(Didx_dir());
+    clsFileSystemManager::creatF(upsolve_dir());
+    clsFileSystemManager::creatF(
         Tidx_dir() / "Categories.txt"
     );
-    FileSystemManager::creatF(
+    clsFileSystemManager::creatF(
         Didx_dir() / "Days.txt");
 }
-// Data model Problem
-class Problem {
+// Data Modles
+
+// Class Problem
+
+// Class Problem
+class clsProblem {
 private:
     int Id_;
     string Link_;
     string State_;
     int Time_ = 0;
     string Topic_, notes_;
+
 public:
-    Problem(int id, string link, int state){
+    clsProblem(int id, string link, int state) {
         Id_ = id;
         Link_ = link;
+
         if (state == 1) {
             State_ = "Accepted";
-        }else if (state == 2) {
-            State_ = "Hint" ;
-        }else {
+        }
+        else if (state == 2) {
+            State_ = "Hint";
+        }
+        else {
             State_ = "Upsolve";
         }
     }
+
     int getId() { return Id_; }
     string getLink() { return Link_; }
-    string  getState() { return State_; }
+    string getState() { return State_; }
     int getTime() { return Time_; }
     string getTopic() { return Topic_; }
     string getNotes() { return notes_; }
+
     void setTime(int t) { Time_ = t; }
     void setTopic(string t) { Topic_ = t; }
     void setNotes(string n) { notes_ = n; }
 };
+
+// Class Day
+class clsDay {
+private:
+    string Date_;
+    vector<clsProblem> Problems_;
+    int NextProblemId_ = 1;
+
+public:
+    clsDay() {
+        Date_ = getCurrentDate();
+    }
+
+    clsDay(string date) {
+        Date_ = date;
+    }
+
+    clsDay(string date, int nextId, vector<clsProblem> problems) {
+        Date_ = date;
+        NextProblemId_ = nextId;
+        Problems_ = problems;
+    }
+
+    string getDate() { return Date_; }
+    int getNextProblemId() { return NextProblemId_; }
+    int getProblemsCount() { return Problems_.size(); }
+    vector<clsProblem> getProblems() {
+        return Problems_;
+    }
+    clsProblem* getProblem(int id) {
+        for (clsProblem& P : Problems_) {
+            if (P.getId() == id) {
+                return &P;
+            }
+        }
+        return nullptr;
+    }
+
+    int getTotalMinutes() {
+        int total = 0;
+        for (clsProblem& P : Problems_) {
+            total += P.getTime();
+        }
+        return total;
+    }
+
+    int addProblem(string link, int state) {
+        clsProblem P(NextProblemId_, link, state);
+
+        Problems_.push_back(P);
+
+        return NextProblemId_++;
+    }
+
+    int addProblem(string link, int state, int time,
+                   string topic, string notes) {
+
+        clsProblem P(NextProblemId_, link, state);
+        P.setTime(time);
+        P.setTopic(topic);
+        P.setNotes(notes);
+
+        Problems_.push_back(P);
+
+        return NextProblemId_++;
+    }
+
+    bool removeProblem(int id) {
+        for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
+            if (it->getId() == id) {
+                Problems_.erase(it);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    bool editProblemTime(int id, int time) {
+        clsProblem* P = getProblem(id);
+
+        if (P == nullptr) return false;
+
+        P->setTime(time);
+        return true;
+    }
+
+    bool editProblemTopic(int id, string topic) {
+        clsProblem* P = getProblem(id);
+
+        if (P == nullptr) return false;
+
+        P->setTopic(topic);
+        return true;
+    }
+
+    bool editProblemNotes(int id, string notes) {
+        clsProblem* P = getProblem(id);
+
+        if (P == nullptr) return false;
+
+        P->setNotes(notes);
+        return true;
+    }
+};
+
+
 int main() {
     init();
     return 0;
