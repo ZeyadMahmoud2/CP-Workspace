@@ -1,4 +1,3 @@
-
 #define NOMINMAX
 #include <windows.h>
 #include <shlobj.h>
@@ -6,67 +5,93 @@
 
 #include <bits/stdc++.h>
 using namespace std;
-
 namespace fs = filesystem;
 
+// Paths
+fs::path WORKSPACE;
+fs::path data_D()          { return WORKSPACE / "Data"; }
+fs::path T_dir()     { return WORKSPACE / "Data"    / "Templates"; }
+fs::path DT_dir()  { return WORKSPACE / "Data"    / "DailyTracker"; }
+fs::path idx_dir()       { return WORKSPACE / "Indexes"; }
+fs::path Tidx_dir()   { return WORKSPACE / "Indexes" / "Templates"; }
+fs::path Didx_dir()       { return WORKSPACE / "Indexes" / "DailyTracker"; }
+fs::path upsolve_dir() {return DT_dir() / "NeedToUpsolve.txt";}
+// class FileSM to organize Files operations
 class FileSystemManager {
 public:
-    static void createDirectory(const fs::path& path) {fs::create_directories(path);}
-    static void createFile(const fs::path& path) {ofstream file(path, ios::binary | ios::app);}
-    static string readFile(const fs::path& path) {
+    static void createD(const fs::path& path) { fs::create_directories(path); }
+    static void creatF(const fs::path& path) { ofstream file(path, ios::binary | ios::app); }
+    static string readF(const fs::path& path) {
         ifstream file(path);
         stringstream buffer;
         buffer << file.rdbuf();
         return buffer.str();
     }
-    static void writeFile(const fs::path& path, const string& content) {
+    static void writeF(const fs::path& path, const string& content) {
         ofstream file(path);
         file << content;
     }
-    static void copyFile(const fs::path& source, const fs::path& destination) {fs::copy_file(source, destination);}
-    static void renamePath(const fs::path& source, const fs::path& destination) {fs::rename(source, destination);}
-    static void deleteFile(const fs::path& path) {fs::remove(path);}
-    static void deleteDirectory(const fs::path& path) {fs::remove_all(path);}
+    static void copyF(const fs::path& source, const fs::path& destination) { fs::copy_file(source, destination); }
+    static void renameP(const fs::path& source, const fs::path& destination) { fs::rename(source, destination); }
+    static void deleteF(const fs::path& path) { fs::remove(path); }
+    static void deleteD(const fs::path& path) { fs::remove_all(path); }
 };
 
-void initpr() {
-
+// Init Workspace
+void init() {
     PWSTR rawPath = nullptr;
-
-    SHGetKnownFolderPath(
+    HRESULT result = SHGetKnownFolderPath(
         FOLDERID_Desktop,
         0,
         nullptr,
         &rawPath
     );
-
     fs::path desktopPath(rawPath);
     CoTaskMemFree(rawPath);
-
-    fs::path workspacePath = desktopPath / L"CP Workspace";
-    if (fs::exists(workspacePath)) {
-        return;
-    }
-    FileSystemManager::createDirectory(workspacePath / "Data" / "Templates");
-    FileSystemManager::createDirectory(
-        workspacePath / "Data" / "DailyTracker"
+    WORKSPACE = desktopPath / L"CP Workspace";
+    if (fs::exists(WORKSPACE)) {return;}
+    FileSystemManager::createD(T_dir());
+    FileSystemManager::createD(DT_dir());
+    FileSystemManager::createD(Tidx_dir());
+    FileSystemManager::createD(Didx_dir());
+    FileSystemManager::creatF(upsolve_dir());
+    FileSystemManager::creatF(
+        Tidx_dir() / "Categories.txt"
     );
-    FileSystemManager::createDirectory(
-        workspacePath / "Indexes" / "Templates"
-    );
-    FileSystemManager::createDirectory(
-        workspacePath / "Indexes" / "DailyTracker"
-    );
-    FileSystemManager::createFile(
-        workspacePath / "Indexes" / "Templates" / "Categories.index"
-    );
-    FileSystemManager::createFile(
-        workspacePath / "Indexes" / "DailyTracker" / "Days.index"
-    );
+    FileSystemManager::creatF(
+        Didx_dir() / "Days.txt");
 }
-
+// Data model Problem
+class Problem {
+private:
+    int Id_;
+    string Link_;
+    string State_;
+    int Time_ = 0;
+    string Topic_, notes_;
+public:
+    Problem(int id, string link, int state){
+        Id_ = id;
+        Link_ = link;
+        if (state == 1) {
+            State_ = "Accepted";
+        }else if (state == 2) {
+            State_ = "Hint" ;
+        }else {
+            State_ = "Upsolve";
+        }
+    }
+    int getId() { return Id_; }
+    string getLink() { return Link_; }
+    string  getState() { return State_; }
+    int getTime() { return Time_; }
+    string getTopic() { return Topic_; }
+    string getNotes() { return notes_; }
+    void setTime(int t) { Time_ = t; }
+    void setTopic(string t) { Topic_ = t; }
+    void setNotes(string n) { notes_ = n; }
+};
 int main() {
-    initpr();
-
+    init();
     return 0;
 }

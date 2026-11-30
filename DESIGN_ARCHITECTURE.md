@@ -1,190 +1,789 @@
 # CP Workspace — Design Architecture
 
-A C++ console app for organizing competitive programming templates and tracking daily practice.
+A C++ console application designed to organize competitive programming templates and track daily problem-solving activity.
 
-> **Note:** [`Requirements.md`](Requirements.md) is the source of truth for all user-visible behavior. This document only explains *how the code is organized* to support it.
+> **Note:** `Requirements.md` is the source of truth for all user-visible behavior. This document defines the technical architecture and how the application's components work together.
 
 ---
 
-## 1. Modules
+## 1. Architecture Overview
 
-The Main Menu leads to three modules (plus Exit):
+CP Workspace is divided into three main functional modules:
 
-| Module | What it does |
+| Module | Responsibility |
 |---|---|
-| **Template Manager** | Manage Categories and the template files inside them |
-| **Daily Tracker** | Manage Days, their Problems, and the *Need to Upsolve* list |
-| **Main Search** | One entry point for global Template search and Problem search |
+| **Template Manager** | Manage Categories and their code templates |
+| **Daily Tracker** | Manage Days, Problems, and the Need to Upsolve list |
+| **Main Search** | Provide one entry point for searching Templates or Problems |
 
-**Key rules**
+The application also contains five independent Search Engines organized into two hierarchical search systems.
 
-- A template filename is unique inside its Category, but can repeat across Categories.
-- A Problem's Link is **not** unique. Each Problem has its own **Problem ID** inside its Day.
-- Accepted/Hint Problems store Time, Topic, Notes. Upsolve Problems don't.
-- Removing an item from *Need to Upsolve* does **not** delete it from its Day or change its state.
-- Main Search is just a dispatcher: it calls one existing global search engine. It has no index of its own.
+### Main Architectural Principles
+
+- Each Category has its own Template Search Engine and independent index.
+- Each Day has its own Day Search Engine and independent index.
+- Global Search Engines collect the results of their corresponding smaller engines.
+- Main Search dispatches the query to only the selected global search engine.
+- Original data and search indexes are stored separately.
+- Indexes are rebuildable and do not replace the original data.
+- Changes should affect only the relevant data and index files, not the entire project.
 
 ---
 
-## 2. Storage Layout
+## 2. Storage Architecture
 
-Original data and search indexes live in **separate** folders.
+The project uses two separate storage directories:
+
+1. `Data/` — stores all original application data.
+2. `Indexes/` — stores all search indexes.
+
+Both directories are located directly inside the project workspace.
+
+### 2.1. Storage Layout
 
 ```text
-ProjectRoot/
+CP Workspace/
+│
 ├── Data/
 │   ├── Templates/
-│   │   ├── DP/
-│   │   │   └── LIS.cpp
-│   │   └── Graphs/
-│   │       └── Dijkstra.cpp
+│   │   └── DP/
+│   │       └── LIS.cpp
+│   │
 │   └── DailyTracker/
+│       ├── NeedToUpsolve.txt
+│       │
+│       ├── 27-11-2026/
+│       │   └── Day.txt
+│       │
 │       └── 28-11-2026/
-│           └── Day.data          # the real Problem data
+│           └── Day.txt
+│
 └── Indexes/
     ├── Templates/
-    │   ├── Categories.index
-    │   ├── 1.index               # Category ID 1 (DP)
-    │   └── 2.index               # Category ID 2 (Graphs)
+    │   ├── Categories.txt
+    │   └── 1.txt
+    │
     └── DailyTracker/
-        ├── Days.index
-        └── 28-11-2026.index
+        ├── Days.txt
+        ├── 27-11-2026.txt
+        └── 28-11-2026.txt
 ```
 
-- Category index files are named by **Category ID**, so renaming a Category doesn't rename its index file.
-- Day index files are named by **date**.
-- Indexes are plain text (`.index`) and can always be rebuilt from `Data/`.
+### 2.2. Data Directory
 
----
+The `Data/` directory contains the actual application data.
 
-## 3. Runtime Behavior
+**Templates**
 
-**Startup:** read *all* `.index` files once and keep them in RAM.
-Original template files and `Day.data` files are **not** loaded at startup, only when needed (opening a template, opening a Day, or showing full details of a search result).
+- Each Category has its own directory.
+- Each Template is stored as an individual file.
+- Original file extensions are preserved, such as `.cpp` and `.txt`.
 
-**Updates — Full Rebuild per Affected Index:** when searchable data changes, rebuild only the affected index, replace it in memory, and save it.
+**DailyTracker**
 
-| Operation | Index action |
+- Each Day has its own directory named after its date.
+- Each Day contains a `Day.data` file.
+- `Day.data` stores the actual problem records and their information.
+
+### 2.3. Indexes Directory
+
+The `Indexes/` directory contains all search-related files.
+
+All index files use the regular `.txt` extension and contain plain-text data.
+
+**Templates Indexes**
+
+| File | Responsibility |
 |---|---|
-| Add / rename / delete Template | Rebuild that Category's index |
-| Edit template content | Nothing (contents aren't searchable) |
-| Add Category | Update `Categories.index`, create empty Category index |
-| Rename Category | Rebuild `Categories.index` (ID and index filename stay the same) |
-| Delete Category | Rebuild `Categories.index`, delete its folder and index |
-| Add Day | Update `Days.index`, create the Day index |
-| Add / delete Problem | Rebuild that Day's index |
-| Edit Problem Topic or Notes | Rebuild that Day's index |
-| Edit Problem Time | Nothing |
-| Remove from Need to Upsolve | Nothing |
+| `Categories.txt` | Category registry and searchable Category names |
+| `<CategoryID>.txt` | Search index for the templates of one Category |
+
+**Daily Tracker Indexes**
+
+| File | Responsibility |
+|---|---|
+| `Days.txt` | Day registry and references to existing Days |
+| `<date>.txt` | Search index for the Problems of one Day |
+
+### Storage Rules
+
+- Original data is stored only inside `Data/`.
+- Search indexes are stored only inside `Indexes/`.
+- Category index files are named using their Category IDs.
+- Day index files are named using their dates.
+- Renaming a Category does not change its Category ID or its index filename.
+- Index files can always be rebuilt from their corresponding original data.
 
 ---
 
-## 4. Search Design
+## 3. Search Architecture
 
-Search is hierarchical: **local engines** search one Category or one Day, **global engines** run the local ones and group the results.
+The Search System consists of five independent engines.
+
+The engines are arranged hierarchically, starting from small, local search engines and moving toward global search engines.
+
+### 3.1. Search Engine Hierarchy
 
 ```mermaid
 flowchart TD
-    M[MainSearchEngine] -->|Templates| C[CategoriesSearchEngine]
-    M -->|Problems| D[DaysSearchEngine]
-    C --> T[TemplateSearchEngine<br/>one Category]
-    D --> P[DaySearchEngine<br/>one Day]
+    M["MainSearchEngine"]
+
+    C["CategoriesSearchEngine"]
+    D["DaysSearchEngine"]
+
+    T1["TemplateSearchEngine (DP)"]
+    T2["TemplateSearchEngine (Graphs)"]
+
+    P1["DaySearchEngine (27-11-2026)"]
+    P2["DaySearchEngine (28-11-2026)"]
+
+    M -->|"Templates"| C
+    M -->|"Problems"| D
+
+    C --> T1
+    C --> T2
+
+    D --> P1
+    D --> P2
 ```
 
-| Engine | Scope | Searches |
-|---|---|---|
-| `TemplateSearchEngine` | One Category | Template filenames |
-| `CategoriesSearchEngine` | Whole Template Manager | Category names + every Category's templates |
-| `DaySearchEngine` | One Day | Problem **Topic** and **Notes** only |
-| `DaysSearchEngine` | Whole Daily Tracker | Every Day's local search, grouped by Day |
-| `MainSearchEngine` | Dispatcher | Runs only the selected global engine |
+Each engine has a specific responsibility, and the larger engines reuse the results of the smaller ones.
 
-**Shared behavior**
+### 3.2. TemplateSearchEngine
 
-- Lowercase the text and the query, replace spaces with `_`, use substring matching.
-- Search runs only after Enter (no live search).
-- *Search Again* stays in the same search type.
-- Results are shortcuts to the **normal pages**. Leaving a page follows normal navigation, not "back to results".
-- Results don't need to be sorted.
+**Scope:** One Category.
 
-**Result details**
+This is the smallest Template Search Engine.
 
-- *Categories search:* a Category shows up if its name matches or any of its templates match. If only the name matches, non-matching templates are hidden.
-- *Days search:* only Days with matches are shown, with only the matching Problems listed. Only the Day is selectable, and it opens the full Day page.
+Each Category has its own independent search engine and index file.
+
+Example:
+
+```text
+Indexes/
+└── Templates/
+    ├── 1.txt       # DP Search Index
+    └── 2.txt       # Graphs Search Index
+```
+
+**Responsibilities:**
+
+- Search only the names of templates inside its Category.
+- Use its own index file.
+- Return the matching templates.
+- Return references to the matching template records.
+
+It does not search:
+
+- Template contents.
+- Other Categories.
+- Category names.
+
+Every Category has its own independent search index.
+
+### 3.3. CategoriesSearchEngine
+
+**Scope:** The entire Template Manager.
+
+This engine is the larger version of TemplateSearchEngine.
+
+It combines two search operations:
+
+**A. Category Names Search**
+
+- Uses `Categories.txt`.
+- Searches the names of all existing Categories.
+- Maintains its own searchable index for Category names.
+
+**B. Template Search Results**
+
+- Executes the TemplateSearchEngine of each Category.
+- Collects the matching template results from all Categories.
+
+**Result Combination**
+
+The engine combines both types of results and groups them by Category.
+
+A Category appears when:
+
+- Its name matches the search query, or
+- At least one of its templates matches the search query.
+
+Result behavior:
+
+- If the Category name matches, the Category appears.
+- If some templates match, only those matching templates appear underneath it.
+- If the Category name matches but none of its templates match, only the Category name appears.
+- If the Category name does not match but one or more templates match, the Category still appears with its matching templates.
+
+The engine does not need to create another complete index containing all Category and Template names. It uses its own Category names index and the results returned by the smaller TemplateSearchEngines.
+
+### 3.4. DaySearchEngine
+
+**Scope:** One Day.
+
+This is the smallest Daily Tracker Search Engine.
+
+Each recorded Day has its own independent search engine and index file.
+
+Example:
+
+```text
+Indexes/
+└── DailyTracker/
+    ├── 27-11-2026.txt
+    └── 28-11-2026.txt
+```
+
+**Responsibilities:**
+
+- Search the Problems belonging to one Day.
+- Search only the `Topic` and `Notes` fields.
+- Use its own independent index.
+- Return matching Problems using their Problem IDs.
+
+It does not search:
+
+- Problem Links.
+- Time.
+- Problem State.
+- Data belonging to other Days.
+
+If the query matches both Topic and Notes of the same Problem, the Problem must appear only once in the results.
+
+### 3.5. DaysSearchEngine
+
+**Scope:** The entire Daily Tracker.
+
+This is the larger version of DaySearchEngine.
+
+It combines two operations:
+
+**A. Days Registry**
+
+- Uses `Days.txt`.
+- Reads the list of recorded Days.
+- Identifies the index belonging to each Day.
+
+**B. Day Search Results**
+
+- Executes the DaySearchEngine of every recorded Day.
+- Collects the matching Problems.
+- Associates each result with its original Day.
+- Groups the results by Day.
+
+Only Days containing matching Problems appear in the results.
+
+The engine uses `Days.txt` to identify and enumerate the available Days. It does not introduce date searching, because the agreed search requirements cover Topic and Notes only.
+
+The selected Day opens its normal Day Page and displays all its Problems, not just the matching ones.
+
+### 3.6. MainSearchEngine
+
+**Scope:** The entire application.
+
+MainSearchEngine is the highest-level search component.
+
+It does not implement a separate search algorithm or maintain its own index.
+
+It reuses the two existing global search engines:
+
+1. CategoriesSearchEngine.
+2. DaysSearchEngine.
+
+**Execution Flow**
+
+1. The user enters the search query.
+2. The application displays the search type options.
+3. The user selects Templates or Problems.
+4. MainSearchEngine executes only the selected global search engine.
+5. The selected engine returns its results.
+
+Important:
+
+- Both global engines are not executed simultaneously.
+- Selecting Templates runs CategoriesSearchEngine only.
+- Selecting Problems runs DaysSearchEngine only.
+- Search Again keeps the user inside the currently selected search type.
 
 ---
 
-## 5. Index Design
+## 4. Index Design
 
-Every searchable index has the same structure:
+Every searchable index follows a common internal structure.
 
-1. **Records**: IDs, display names, paths
-2. **Corpus**: all searchable text joined into one string
-3. **Range Mapping**: which part of the Corpus belongs to which record
-4. **Suffix Array**: sorted suffix positions for fast search
+### 4.1. Searchable Index Components
 
-| Index | Contains |
+1. **Records:** IDs, display names, and references to the original records.
+2. **Corpus:** All searchable text combined into one string.
+3. **Range Mapping:** Defines which section of the Corpus belongs to each record.
+4. **Suffix Array:** Stores sorted suffix positions for efficient substring searching.
+
+### 4.2. Index Files and Their Contents
+
+| Index File | Contents |
 |---|---|
-| `Categories.index` | Category registry (next ID, ID, name, paths) + Corpus of Category names |
-| `<CategoryID>.index` | Template records + Corpus of template **filenames only** |
-| `<date>.index` | Problem references + Corpus of **Topic and Notes only** |
-| `Days.index` | Registry of Days and their paths only (no Corpus/Suffix Array) |
+| `Categories.txt` | Category registry and searchable Category names |
+| `<CategoryID>.txt` | Template records and Corpus of template filenames |
+| `<date>.txt` | Problem references and Corpus of Topic and Notes |
+| `Days.txt` | Registry of existing Days and their references |
 
-**Corpus**
+`Days.txt` is a registry file, not a searchable Suffix Array index. Its purpose is to identify the existing Days and their individual search engines.
 
-- Normalized text: lowercase, spaces → `_`.
-- `#` separates segments (reserved, never valid in a query).
-- A different, internal sentinel is used only while building the Suffix Array.
-- A Category index has one segment per filename; a Day index has up to two per Problem (Topic, Notes).
+### 4.3. Corpus
 
-**Range Mapping**
+The Corpus contains normalized searchable text.
 
-- Each entry: `Start`, `Length`, `Record ID`, and `Field` (`TOPIC` / `NOTES`) for Days.
-- Ranges are half-open: `[Start, Start + Length)`.
-- A binary search finds the range containing a match, and the whole query must fit inside it, so matches can't cross records.
-- Results are deduplicated by record ID (a Problem matching in both Topic and Notes appears once).
+Rules:
 
-**Suffix Array**
+- All searchable text is converted to lowercase.
+- Spaces are replaced with underscores (`_`).
+- `#` separates different text segments.
+- `#` is reserved and cannot be used as part of a search query.
+- A separate internal sentinel is used during Suffix Array construction.
 
-- Built with **Prefix Doubling + Counting Sort**: `O(N log N)` time, `O(N)` extra space.
-- Searched with two plain binary searches (start and end of the matching range). No LCP array.
+Each Category index contains one searchable segment per template filename.
 
-**Problem IDs**
+Each Day index contains up to two searchable segments per Problem:
 
-- Each Day has its own increasing counter, stored in `Day.data`.
-- New Problem gets the next ID. Deleted IDs are never reused. Editing doesn't change the ID.
+- Topic.
+- Notes.
+
+### 4.4. Range Mapping
+
+Each Range Mapping entry contains:
+
+- `Start`
+- `Length`
+- `Record ID`
+- `Field` (`TOPIC` or `NOTES`) for Day indexes.
+
+Ranges are half-open:
+
+`[Start, Start + Length)`
+
+A binary search identifies the range containing a matching suffix.
+
+The complete search query must fit inside the same range, preventing matches from crossing different records or fields.
+
+Results are deduplicated by Record ID.
+
+### 4.5. Suffix Array
+
+The Suffix Array is built using:
+
+**Prefix Doubling + Counting Sort**
+
+Complexity:
+
+- Construction Time: `O(N log N)`
+- Auxiliary Space: `O(N)`
+
+Searching uses two binary searches to identify the beginning and end of the matching suffix range.
+
+No LCP Array is required.
 
 ---
 
-## 6. Classes
+## 5. Runtime Behavior
 
-Composition over inheritance.
+### 5.1. First-Run Initialization
 
-| Group | Classes | Role |
-|---|---|---|
-| **Core** | `SuffixArray`, `SearchableIndex`, `RangeEntry` | Build/search the Suffix Array; own Corpus + ranges; return matching record IDs |
-| **Index models** | `CategoriesIndex`, `CategoryTemplateIndex`, `DaysIndex`, `DayProblemsIndex` | Metadata + searchable index for each index type |
-| **Lifecycle** | `IndexBuilder`, `IndexStorage`, `IndexManager` | Build/rebuild from source, read/write `.index` files, own everything in RAM and coordinate rebuilds |
-| **Engines** | `TemplateSearchEngine`, `CategoriesSearchEngine`, `DaySearchEngine`, `DaysSearchEngine`, `MainSearchEngine` | Return result data (pages handle display) |
-| **Results** | `TemplateMatch`, `CategorySearchGroup`, `ProblemMatch`, `DaySearchGroup` | Lightweight structs carrying IDs/references |
+When the application runs for the first time:
+
+1. Determine the Desktop directory using Windows API.
+2. Set the Workspace path to `Desktop/CP Workspace`.
+3. Create the required Data directories.
+4. Create the required Indexes directories.
+5. Create the initial registry files:
+   - `Categories.txt`
+   - `Days.txt`
+
+The application starts with an empty workspace.
+
+No Categories, Templates, Days, or Problems are added automatically.
+
+### 5.2. Existing Workspace
+
+When the application starts and the Workspace already exists:
+
+- Existing user data must be preserved.
+- Existing index files must not be overwritten or cleared.
+- Missing required directories or files should be handled safely.
+- Missing or corrupted indexes can be rebuilt from the original data.
+
+Initialization must not assume that the entire workspace is missing just because one required file or directory is absent.
+
+### 5.3. Loading Indexes
+
+At application startup:
+
+- Load all existing index files into RAM.
+- Keep the loaded indexes available during the application's execution.
+- Do not load all original Template files or all `Day.data` files into RAM.
+
+Original files are loaded only when needed, such as:
+
+- Opening a Template.
+- Opening a Day.
+- Displaying full Problem details when required.
+
+The IndexManager coordinates the loading and availability of all indexes.
 
 ---
 
-## 7. Design Rules (Quick Summary)
+## 6. Index Update Strategy
+
+The search engines are independent, so changes should remain limited to the affected data and index files.
+
+The architecture follows **Full Rebuild per Affected Searchable Index**.
+
+When searchable data changes, rebuild the corresponding small index and replace its in-memory version.
+
+Global engines use the latest available results from their child engines, so their aggregated results do not need separate cached copies.
+
+### 6.1. Template Manager Updates
+
+| Operation | Required Changes |
+|---|---|
+| Add Template | Save the file and rebuild its Category index |
+| Rename Template | Rename the file and rebuild its Category index |
+| Delete Template | Delete the file and rebuild its Category index |
+| Edit Template Content | Update the original file only |
+| Add Category | Create its directory, update `Categories.txt`, and create an empty Category index |
+| Rename Category | Rename its directory and update its record in `Categories.txt` |
+| Delete Category | Delete its directory and Category index, then update `Categories.txt` |
+
+Additional rules:
+
+- Category IDs remain stable after renaming.
+- A Category index filename does not change when the Category is renamed.
+- Modifying a Template in one Category does not require rebuilding indexes belonging to other Categories.
+- Updating a Category's local Template index does not require rebuilding `Categories.txt`, because the Category name itself has not changed.
+
+### 6.2. Daily Tracker Updates
+
+| Operation | Required Changes |
+|---|---|
+| Add Day | Create its directory and `Day.data`, update `Days.txt`, and create its Day index |
+| Add Problem | Update `Day.data` and rebuild that Day's index |
+| Delete Problem | Update `Day.data` and rebuild that Day's index |
+| Edit Problem Topic | Update `Day.data` and rebuild that Day's index |
+| Edit Problem Notes | Update `Day.data` and rebuild that Day's index |
+| Edit Problem Time | Update `Day.data` only |
+| Remove from Need to Upsolve | Update Upsolve-list membership in the original data only |
+
+Additional rules:
+
+- Updating Problems inside one Day does not require rebuilding indexes belonging to other Days.
+- Updating a Day's local index does not require rebuilding `Days.txt`, because the list of Days has not changed.
+- Problem IDs remain stable during editing.
+- Deleted Problem IDs are never reused.
+
+### 6.3. Independent Updates
+
+The main purpose of this update strategy is to avoid unnecessary work.
+
+For example:
+
+If a Template is renamed inside the DP Category:
+
+1. Rename the original file.
+2. Rebuild the DP Category index.
+3. Replace the old DP index in RAM.
+4. Save the updated index.
+
+The Graphs index and all Daily Tracker indexes remain untouched.
+
+The same principle applies to individual Days and their Problems.
+
+---
+
+## 7. Data Models and Problem Identity
+
+The application uses the following main data entities:
+
+| Model | Responsibility |
+|---|---|
+| `Category` | Represents a Template Category and its ID |
+| `Template` | Represents a Template file and its display name |
+| `Day` | Represents a recorded date and its Problems |
+| `Problem` | Represents an individual solved or pending Problem |
+
+### Problem IDs
+
+- Every Day has its own increasing Problem ID counter.
+- Every new Problem receives the next available ID.
+- Problem IDs are unique inside their Day.
+- Different Days may contain Problems with the same ID.
+- Deleted IDs are never reused.
+- Problem Link is not used as the unique identifier.
+
+### Upsolve Membership
+
+Problem State and Need to Upsolve membership are separate concepts.
+
+A Problem can have:
+
+- `State = Upsolve`
+- Membership in the Need to Upsolve list.
+
+Removing a Problem from the Need to Upsolve list does not delete it from its original Day and does not change its State.
+
+This membership information must remain persistent independently of the Problem State.
+
+---
+
+## 8. Classes and Responsibilities
+
+The architecture follows **Composition over Inheritance**.
+
+### 8.1. Core
+
+| Class | Responsibility |
+|---|---|
+| `SuffixArray` | Build and search the Suffix Array |
+| `SearchableIndex` | Own the Corpus, Range Mapping, and Suffix Array |
+| `RangeEntry` | Represent a searchable text range and its associated record |
+
+### 8.2. Index Models
+
+| Class | Responsibility |
+|---|---|
+| `CategoriesIndex` | Store Category metadata and searchable Category names |
+| `CategoryTemplateIndex` | Store searchable Template data for one Category |
+| `DaysIndex` | Store the registry of existing Days |
+| `DayProblemsIndex` | Store searchable Problem data for one Day |
+
+### 8.3. Index Lifecycle
+
+| Class | Responsibility |
+|---|---|
+| `IndexBuilder` | Build or rebuild indexes from original data |
+| `IndexStorage` | Read and write index files |
+| `IndexManager` | Own indexes in RAM and coordinate their loading, updating, and rebuilding |
+
+### 8.4. Search Engines
+
+| Class | Responsibility |
+|---|---|
+| `TemplateSearchEngine` | Search Template filenames inside one Category |
+| `CategoriesSearchEngine` | Search Category names and collect Template search results |
+| `DaySearchEngine` | Search Topic and Notes inside one Day |
+| `DaysSearchEngine` | Collect Day search results and group them by Day |
+| `MainSearchEngine` | Dispatch the query to the selected global search engine |
+
+### 8.5. Search Results
+
+| Structure | Responsibility |
+|---|---|
+| `TemplateMatch` | Carry references to matching Templates |
+| `CategorySearchGroup` | Group matching Categories and their Templates |
+| `ProblemMatch` | Carry a matching Problem ID and its relevant references |
+| `DaySearchGroup` | Group matching Problems under their original Day |
+
+Search Engines return result data. The corresponding application pages are responsible for displaying the results and handling navigation.
+
+---
+
+## 9. Source Code Organization
+
+The current implementation will be organized inside a single `src/main.cpp` file.
+
+The source code will follow this order:
+
+```text
+src/
+└── main.cpp
+    │
+    ├── 1. Libraries & Constants
+    │
+    ├── 2. File System Utilities
+    │
+    ├── 3. Desktop Path & Initialization
+    │
+    ├── 4. Data Models
+    │
+    ├── 5. Data Persistence
+    │
+    ├── 6. Normalization
+    │
+    ├── 7. RangeEntry & Corpus
+    │
+    ├── 8. SuffixArray
+    │
+    ├── 9. SearchableIndex
+    │
+    ├── 10. Index Models
+    │
+    ├── 11. IndexBuilder
+    │
+    ├── 12. IndexStorage
+    │
+    ├── 13. IndexManager
+    │
+    ├── 14. Search Results
+    │
+    ├── 15. Search Engines
+    │
+    ├── 16. Template Manager
+    │
+    ├── 17. Daily Tracker
+    │
+    ├── 18. Main Search & Navigation
+    │
+    └── 19. main()
+```
+
+Each section is responsible for a specific part of the application.
+
+The implementation starts with the foundational components and moves toward the higher-level modules.
+
+---
+
+## 10. Development Phases
+
+The project implementation is divided into nine main phases.
+
+### Phase 1 — Project Foundation
+
+Prepare the application foundation:
+
+- Libraries and constants.
+- File System Utilities.
+- Workspace paths.
+- Desktop Path.
+- First-Run Initialization.
+
+### Phase 2 — Data Models & Data Storage
+
+Implement the application's data models and the operations required to:
+
+- Create data records.
+- Save records.
+- Read records.
+- Update records.
+- Delete records.
+
+All original data is managed through File Handling.
+
+### Phase 3 — Search Algorithm
+
+Implement the agreed Suffix Array algorithm independently.
+
+- Corpus preparation.
+- Prefix Doubling.
+- Counting Sort.
+- Suffix Array construction.
+- Binary Search for matching suffix ranges.
+- Testing and validation.
+
+### Phase 4 — Index Management
+
+Implement the complete index lifecycle:
+
+- Index Models.
+- Index Building.
+- Index Serialization.
+- Index Storage.
+- Index Loading.
+- Index Rebuilding.
+- Index Updates.
+- IndexManager.
+
+### Phase 5 — Search Engines
+
+Implement the five Search Engines:
+
+1. TemplateSearchEngine.
+2. CategoriesSearchEngine.
+3. DaySearchEngine.
+4. DaysSearchEngine.
+5. MainSearchEngine.
+
+Each engine must be tested according to its own responsibility before integration.
+
+### Phase 6 — Template Manager
+
+Implement all Template Manager functionality:
+
+- Category Management.
+- Template Management.
+- Template Display.
+- Category Search.
+- Global Template Search.
+
+Connect the module to its corresponding Search Engines and Indexes.
+
+### Phase 7 — Daily Tracker
+
+Implement all Daily Tracker functionality:
+
+- Day Management.
+- Problem Management.
+- Time Tracking.
+- Need to Upsolve.
+- Day Search.
+- Global Problem Search.
+
+Connect the module to its corresponding Search Engines and Indexes.
+
+### Phase 8 — Main Menu & Integration
+
+Integrate all application modules:
+
+- Main Menu.
+- Template Manager.
+- Daily Tracker.
+- Main Search.
+- Navigation between pages.
+- Error handling and validation.
+
+Test the complete application flow.
+
+### Phase 9 — Final Build & Release
+
+Prepare a usable application release:
+
+- Final testing.
+- Build configuration.
+- Required dependencies.
+- Executable generation.
+- Workspace initialization on a clean environment.
+- Distribution preparation.
+
+---
+
+## 11. Design Rules — Quick Summary
 
 1. `Requirements.md` controls all user-visible behavior.
-2. Data and indexes are separate; indexes are rebuildable.
-3. All indexes load once at startup and stay in RAM.
-4. Template contents and Day records load only when needed.
-5. A change rebuilds only the affected index, completely.
-6. Search covers only the fields defined in `Requirements.md`.
-7. Problem IDs, not Links, identify Problems.
-8. Search results open normal pages with normal navigation.
-9. Main Search reuses the global engines.
-10. Upsolve state is independent from Need to Upsolve membership.
+2. Original data and search indexes are stored separately.
+3. All index files use the `.txt` extension.
+4. Every Category has its own Template Search Engine and index.
+5. Every Day has its own Day Search Engine and index.
+6. CategoriesSearchEngine combines Category name search with results from Category Template Search Engines.
+7. DaysSearchEngine combines Day enumeration with results from Day Search Engines.
+8. MainSearchEngine executes only the global search engine selected by the user.
+9. Indexes are loaded into RAM at startup.
+10. Original Template files and Day records are loaded only when needed.
+11. Modifications affect only the relevant original data and index files.
+12. Indexes can be rebuilt from original data.
+13. Problem IDs, not Problem Links, identify Problems.
+14. Problem State is independent of Need to Upsolve membership.
+15. Search Engines return result data, while application pages handle display and navigation.
+16. The application follows Composition over Inheritance.
 
 ---
 
-## 8. Left for Implementation
+## 12. Left for Implementation
 
-Exact file placement, line-by-line `.index` syntax, and error recovery (missing/corrupt indexes, safe writes) are decided during coding, as long as they follow this architecture.
+The following details will be determined during the implementation phases:
+
+- Exact line-by-line serialization format of each `.txt` index.
+- Exact serialization format of `Day.data`.
+- Detailed memory representation of index records.
+- Error recovery for missing or corrupted data and indexes.
+- Safe index writing and replacement.
+- Exact interfaces between classes and modules.
+
+These implementation details must follow the architecture and the agreed functional requirements without changing the application's intended behavior.
