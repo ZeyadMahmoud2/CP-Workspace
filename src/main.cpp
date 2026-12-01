@@ -38,6 +38,7 @@ string normalizeText(string text) {
     }
     return text;
 }
+
 // class FileSM to organize Files operations--------------------------------
 class clsFileSystemManager {
 public:
@@ -84,9 +85,9 @@ void init() {
     clsFileSystemManager::creatF(
         Didx_dir() / "Days.txt");
 }
-// Data Modles---------------------------------------------
+// Data Modles ---------------------------------------------
 
-// Class Problem
+// Class Problem ---------------------------
 class clsProblem {
 private:
     int Id_;
@@ -143,7 +144,7 @@ public:
     void setNotes(string n) { notes_ = n; }
 };
 
-// Class Day
+// Classes Day------------------------
 class clsDay {
 private:
     string Date_;
@@ -346,7 +347,162 @@ public:
     }
 };
 
-// Class Template
+// Classes needtoupsole-------------------
+class clsUpsolveReference {
+private:
+    string Date_;
+    int ProblemId_;
+
+public:
+    clsUpsolveReference(string date, int problemId) {
+        Date_ = date;
+        ProblemId_ = problemId;
+    }
+
+    string getDate() { return Date_; }
+    int getProblemId() { return ProblemId_; }
+};
+class clsNeedToUpsolve {
+private:
+    vector<clsUpsolveReference> Problems_;
+
+public:
+    vector<clsUpsolveReference> getProblems() {
+        return Problems_;
+    }
+
+    bool addProblem(string date, int problemId) {
+        for (clsUpsolveReference& P : Problems_) {
+            if (P.getDate() == date &&
+                P.getProblemId() == problemId) {
+                return false;
+                }
+        }
+
+        clsUpsolveReference P(date, problemId);
+        Problems_.push_back(P);
+
+        return true;
+    }
+    bool removeProblem(string date, int problemId) {
+        for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
+            if (it->getDate() == date &&
+                it->getProblemId() == problemId) {
+
+                Problems_.erase(it);
+                return true;
+                }
+        }
+
+        return false;
+    }
+};
+class clsNeedToUpsolveStorage {
+public:
+    static void saveNeedToUpsolve(clsNeedToUpsolve upsolve) {
+        stringstream data;
+
+        vector<clsUpsolveReference> problems = upsolve.getProblems();
+
+        for (clsUpsolveReference P : problems) {
+            data << quoted(P.getDate()) << ' '
+                 << P.getProblemId() << '\n';
+        }
+
+        clsFileSystemManager::writeF(
+            upsolve_dir(),
+            data.str()
+        );
+    }
+
+    static clsNeedToUpsolve loadNeedToUpsolve() {
+        string content = clsFileSystemManager::readF(upsolve_dir());
+
+        stringstream data(content);
+
+        clsNeedToUpsolve upsolve;
+
+        string date;
+        int problemId;
+
+        while (data >> quoted(date) >> problemId) {
+            upsolve.addProblem(date, problemId);
+        }
+
+        return upsolve;
+    }
+};
+
+// class Daily Tracker storage---------------------
+class clsDailyTrackerStorage {
+public:
+    static bool startDay() {
+        return clsDayStorage::createDay();
+    }
+    static int addProblem(clsDay& day, string link, int state,
+                      int time, string topic, string notes) {
+        int id = day.addProblem(link, state, time, topic, notes);
+        clsDayStorage::saveDay(day);
+        return id;
+    }
+    static bool removeFromNeedToUpsolve(clsNeedToUpsolve& upsolve,string date,int problemId) {
+        if (!upsolve.removeProblem(date, problemId)) {
+            return false;
+        }
+
+        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
+
+        return true;
+    }
+    static int addUpsolveProblem(clsDay& day,clsNeedToUpsolve& upsolve,string link) {
+        int id = day.addProblem(link, 3);
+        upsolve.addProblem(day.getDate(), id);
+        clsDayStorage::saveDay(day);
+        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
+
+        return id;
+    }
+    static bool editProblemTime(clsDay& day, int problemId, int time) {
+        if (!day.editProblemTime(problemId, time)) {
+            return false;
+        }
+
+        clsDayStorage::saveDay(day);
+        return true;
+    }
+
+    static bool editProblemTopic(clsDay& day, int problemId, string topic) {
+        if (!day.editProblemTopic(problemId, topic)) {
+            return false;
+        }
+
+        clsDayStorage::saveDay(day);
+        return true;
+    }
+
+    static bool editProblemNotes(clsDay& day, int problemId, string notes) {
+        if (!day.editProblemNotes(problemId, notes)) {
+            return false;
+        }
+
+        clsDayStorage::saveDay(day);
+        return true;
+    }
+    static bool removeProblem(clsDay& day, clsNeedToUpsolve& upsolve, int problemId) {
+        if (!day.removeProblem(problemId)) {
+            return false;
+        }
+
+        upsolve.removeProblem(day.getDate(), problemId);
+
+        clsDayStorage::saveDay(day);
+        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
+
+        return true;
+    }
+};
+
+// Class Template-------------------------------
 class clsTemplate {
 private:
     string Name_;
@@ -472,7 +628,7 @@ public:
     }
 };
 
-//Class category
+//Class category------------------------------------------------------
 class clsCategory {
 private:
     int Id_;
@@ -697,161 +853,227 @@ public:
     }
 };
 
-// Class needtoupsole
-class clsUpsolveReference {
-private:
-    string Date_;
-    int ProblemId_;
-
-public:
-    clsUpsolveReference(string date, int problemId) {
-        Date_ = date;
-        ProblemId_ = problemId;
-    }
-
-    string getDate() { return Date_; }
-    int getProblemId() { return ProblemId_; }
+// classes Search Engine -------------------------------------------------------
+struct clsRangeEntry {
+    int Start;
+    int Length;
+    int RecordID;
+    string Field;
 };
-class clsNeedToUpsolve {
+class clsCorpus {
 private:
-    vector<clsUpsolveReference> Problems_;
+    string Text_;
+    vector<clsRangeEntry> Ranges_;
+public:
+    void addSegment(string text, int recordId, string field = "") {
+        text = normalizeText(text);
+        if (text.empty()) return;
+        clsRangeEntry R;
+        R.Start = (int)(Text_.size());
+        R.Length = (int)(text.size());
+        R.RecordID = recordId;
+        R.Field = field;
+        Ranges_.push_back(R);
+        Text_ += text + '#';
+    }
+    string getText() {
+        return Text_;
+    }
+    vector<clsRangeEntry> getRanges() {
+        return Ranges_;
+    }
+    clsRangeEntry* findRange(int position, int queryLength) {
+        int l = 0;
+        int r = (int)(Ranges_.size());
+        while (l < r) {
+            int mid = l + (r - l) / 2;
+            if (Ranges_[mid].Start <= position) {
+                l = mid + 1;
+            }
+            else {
+                r = mid;
+            }
+        }
+        if (l == 0) return nullptr;
+        clsRangeEntry& R = Ranges_[l - 1];
+        if (position + queryLength > R.Start + R.Length) {
+            return nullptr;
+        }
+        return &R;
+    }
+};
+class clsSuffixArray {
+private:
+    string Text_;
+    vector<int> SuffixArray_;
+    int compareSuffix(int position, const string& pattern) {
+        for (int i = 0; i < (int)(pattern.size()); i++) {
+            if (position + i >= (int)(Text_.size())) {
+                return -1;
+            }
+            if (Text_[position + i] < pattern[i]) {
+                return -1;
+            }
+            if (Text_[position + i] > pattern[i]) {
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+    int lowerBound(const string& pattern) {
+        int l = 0;
+        int r = (int)(SuffixArray_.size());
+        while (l < r) {
+            int mid = l + (r - l) / 2;
+            if (compareSuffix(SuffixArray_[mid], pattern) < 0) {
+                l = mid + 1;
+            }
+            else {
+                r = mid;
+            }
+        }return l;}
+    int upperBound(const string& pattern) {
+        int l = 0;
+        int r = (int)(SuffixArray_.size());
+        while (l < r) {
+            int mid = l + (r - l) / 2;
+            if (compareSuffix(SuffixArray_[mid], pattern) <= 0) {
+                l = mid + 1;
+            }
+            else {
+                r = mid;
+            }
+        }
+        return l;
+    }
+public:
+    void build(const string& text) {
+        Text_ = text;
+
+        string s = Text_ + '\0';
+
+        int n = (int)(s.size());
+
+        vector<int> p(n), c(n);
+        vector<int> cnt(256, 0);
+
+        for (int i = 0; i < n; i++) {
+            cnt[(unsigned char)s[i]]++;
+        }
+
+        for (int i = 1; i < 256; i++) {
+            cnt[i] += cnt[i - 1];
+        }
+
+        for (int i = n - 1; i >= 0; i--) {
+            p[--cnt[(unsigned char)s[i]]] = i;
+        }
+
+        c[p[0]] = 0;
+        int classes = 1;
+
+        for (int i = 1; i < n; i++) {
+            if (s[p[i]] != s[p[i - 1]]) {
+                classes++;
+            }
+
+            c[p[i]] = classes - 1;
+        }
+
+        vector<int> pn(n), cn(n);
+        for (int len = 1; len < n; len *= 2) {
+            for (int i = 0; i < n; i++) {
+                pn[i] = p[i] - len;
+
+                if (pn[i] < 0) {
+                    pn[i] += n;
+                }
+            }
+            vector<int> count(classes, 0);
+            for (int i = 0; i < n; i++) {
+                count[c[pn[i]]]++;
+            }
+            for (int i = 1; i < classes; i++) {
+                count[i] += count[i - 1];
+            }
+            for (int i = n - 1; i >= 0; i--) {
+                p[--count[c[pn[i]]]] = pn[i];
+            }
+            cn[p[0]] = 0;
+            int newClasses = 1;
+            for (int i = 1; i < n; i++) {
+                int cur1 = c[p[i]];
+                int cur2 = c[(p[i] + len) % n];
+                int prev1 = c[p[i - 1]];
+                int prev2 = c[(p[i - 1] + len) % n];
+                if (cur1 != prev1 || cur2 != prev2) {
+                    newClasses++;
+                }
+                cn[p[i]] = newClasses - 1;
+            }
+            c.swap(cn);
+            classes = newClasses;
+        }
+        SuffixArray_.clear();
+        for (int i = 1; i < n; i++) {
+            SuffixArray_.push_back(p[i]);
+        }
+    }
+    vector<int> getSuffixArray() {
+        return SuffixArray_;
+    }
+    vector<int> search(string pattern) {
+        pattern = normalizeText(pattern);
+
+        if (pattern.empty() || pattern.find('#') != string::npos) {
+            return {};
+        }
+
+        int l = lowerBound(pattern);
+        int r = upperBound(pattern);
+        vector<int> positions;
+
+        for (int i = l; i < r; i++) {
+            positions.push_back(SuffixArray_[i]);
+        }
+
+        return positions;
+    }
+};
+class clsSearchableIndex {
+private:
+    clsCorpus Corpus_;
+    clsSuffixArray SuffixArray_;
 
 public:
-    vector<clsUpsolveReference> getProblems() {
-        return Problems_;
+    void addSegment(string text, int recordId, string field = "") {
+        Corpus_.addSegment(text, recordId, field);
     }
-
-    bool addProblem(string date, int problemId) {
-        for (clsUpsolveReference& P : Problems_) {
-            if (P.getDate() == date &&
-                P.getProblemId() == problemId) {
-                return false;
+    void build() {
+        SuffixArray_.build(Corpus_.getText());
+    }
+    vector<int> search(string pattern) {
+        pattern = normalizeText(pattern);
+        if (pattern.empty()) return {};
+        vector<int> positions = SuffixArray_.search(pattern);
+        vector<int> results;
+        for (int position : positions) {
+            clsRangeEntry* R = Corpus_.findRange(
+                position, (int)(pattern.size())
+            );
+            if (R == nullptr) continue;
+            if (find(results.begin(), results.end(), R->RecordID)
+                == results.end()) {
+                results.push_back(R->RecordID);
                 }
         }
-
-        clsUpsolveReference P(date, problemId);
-        Problems_.push_back(P);
-
-        return true;
-    }
-    bool removeProblem(string date, int problemId) {
-        for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
-            if (it->getDate() == date &&
-                it->getProblemId() == problemId) {
-
-                Problems_.erase(it);
-                return true;
-                }
-        }
-
-        return false;
-    }
-};
-class clsNeedToUpsolveStorage {
-public:
-    static void saveNeedToUpsolve(clsNeedToUpsolve upsolve) {
-        stringstream data;
-
-        vector<clsUpsolveReference> problems = upsolve.getProblems();
-
-        for (clsUpsolveReference P : problems) {
-            data << quoted(P.getDate()) << ' '
-                 << P.getProblemId() << '\n';
-        }
-
-        clsFileSystemManager::writeF(
-            upsolve_dir(),
-            data.str()
-        );
-    }
-
-    static clsNeedToUpsolve loadNeedToUpsolve() {
-        string content = clsFileSystemManager::readF(upsolve_dir());
-
-        stringstream data(content);
-
-        clsNeedToUpsolve upsolve;
-
-        string date;
-        int problemId;
-
-        while (data >> quoted(date) >> problemId) {
-            upsolve.addProblem(date, problemId);
-        }
-
-        return upsolve;
+        return results;
     }
 };
 
-// main class
-// class Daily Tracker storage
-class clsDailyTrackerStorage {
-public:
-    static bool startDay() {
-        return clsDayStorage::createDay();
-    }
-    static int addProblem(clsDay& day, string link, int state,
-                      int time, string topic, string notes) {
-        int id = day.addProblem(link, state, time, topic, notes);
-        clsDayStorage::saveDay(day);
-        return id;
-    }
-    static bool removeFromNeedToUpsolve(clsNeedToUpsolve& upsolve,string date,int problemId) {
-        if (!upsolve.removeProblem(date, problemId)) {
-            return false;
-        }
 
-        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
 
-        return true;
-    }
-    static int addUpsolveProblem(clsDay& day,clsNeedToUpsolve& upsolve,string link) {
-        int id = day.addProblem(link, 3);
-        upsolve.addProblem(day.getDate(), id);
-        clsDayStorage::saveDay(day);
-        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
-
-        return id;
-    }
-    static bool editProblemTime(clsDay& day, int problemId, int time) {
-        if (!day.editProblemTime(problemId, time)) {
-            return false;
-        }
-
-        clsDayStorage::saveDay(day);
-        return true;
-    }
-
-    static bool editProblemTopic(clsDay& day, int problemId, string topic) {
-        if (!day.editProblemTopic(problemId, topic)) {
-            return false;
-        }
-
-        clsDayStorage::saveDay(day);
-        return true;
-    }
-
-    static bool editProblemNotes(clsDay& day, int problemId, string notes) {
-        if (!day.editProblemNotes(problemId, notes)) {
-            return false;
-        }
-
-        clsDayStorage::saveDay(day);
-        return true;
-    }
-    static bool removeProblem(clsDay& day, clsNeedToUpsolve& upsolve, int problemId) {
-        if (!day.removeProblem(problemId)) {
-            return false;
-        }
-
-        upsolve.removeProblem(day.getDate(), problemId);
-
-        clsDayStorage::saveDay(day);
-        clsNeedToUpsolveStorage::saveNeedToUpsolve(upsolve);
-
-        return true;
-    }
-};
 int main() {
     init();
 
