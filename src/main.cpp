@@ -43,6 +43,8 @@ string normalizeText(string text) {
 
 struct clsCategoryIndexEntry {int Id;string Name;};
 struct clsProblemIndexEntry {int Id;string Topic;string Notes;};
+struct clsTemplateMatch {int TemplateIndex;};
+struct clsCategorySearchGroup {int CategoryID;bool CategoryNameMatched = false;vector<clsTemplateMatch> Templates;};
 
 // class FileSM to organize Files operations---------------------------------------------------
 class clsFileSystemManager {
@@ -747,7 +749,7 @@ public:
     }
 };
 
-// classes Search Engine -----------------------------------------------------------------------------------------------
+// help classes for Search Engine-----------------------------------------------------------------------------------------------
 struct clsRangeEntry {
     int Start;
     int Length;
@@ -1451,7 +1453,25 @@ public:
         rebuildCategoryTemplateIndex(categoryId);
     }
 };
+
+// template search engine ---------------------------
+class clsTemplateSearchEngine {
+private:
+    clsCategoryTemplateIndex& Index_;
+public:
+    clsTemplateSearchEngine(clsCategoryTemplateIndex& index)
+    : Index_(index) {}
+    vector<clsTemplateMatch> search(string query) {
+        vector<int> ids = Index_.search(query);
+        vector<clsTemplateMatch> matches;
+        for (int id : ids) {matches.push_back({id});}
+        return matches;
+    }
+};
+
+// globle managers
 clsIndexManager IndexManager;
+
 int main() {
     init();
     IndexManager.loadIndexes();
