@@ -7,7 +7,7 @@
 using namespace std;
 namespace fs = filesystem;
 
-// Paths--------------------------------------------------------
+// Paths----------------------------------------------------------------------------------
 fs::path WORKSPACE;
 fs::path data_D()          { return WORKSPACE / "Data"; }
 fs::path T_dir()     { return WORKSPACE / "Data"    / "Templates"; }
@@ -18,7 +18,7 @@ fs::path Didx_dir()       { return WORKSPACE / "Indexes" / "DailyTracker"; }
 fs::path upsolve_dir() {return DT_dir() / "NeedToUpsolve.txt";}
 fs::path categories_data() {return T_dir() / "Categories.txt";}
 
-// Useful functions-------------------------------------------
+// Useful functions------------------------------------------------------------------------
 string getCurrentDate() {
     SYSTEMTIME currentTime;
     GetLocalTime(&currentTime);
@@ -39,12 +39,12 @@ string normalizeText(string text) {
     return text;
 }
 
-// useful structs ---------------
+// useful structs -------------------------------------------------------------------------------
 
 struct clsCategoryIndexEntry {int Id;string Name;};
 struct clsProblemIndexEntry {int Id;string Topic;string Notes;};
 
-// class FileSM to organize Files operations--------------------------------
+// class FileSM to organize Files operations---------------------------------------------------
 class clsFileSystemManager {
 public:
     static void createD(const fs::path& path) { fs::create_directories(path); }
@@ -66,7 +66,7 @@ public:
     static void deleteD(const fs::path& path) { fs::remove_all(path); }
 };
 
-// Init Workspace--------------------------------------------------
+// Init Workspace--------------------------------------------------------------------------------------
 void init() {
     PWSTR rawPath = nullptr;
     HRESULT result = SHGetKnownFolderPath(FOLDERID_Desktop,0,nullptr,&rawPath);
@@ -83,9 +83,9 @@ void init() {
     clsFileSystemManager::creatF(categories_data());
     clsFileSystemManager::creatF(Didx_dir() / "Days.txt");
 }
-// Data Modles ---------------------------------------------
+// Data Modles ----------------------------------------------------------------------------------------
 
-// Class Problem ---------------------------
+// Class Problem -------------------------------------------------------------------------------------
 class clsProblem {
 private:
     int Id_;
@@ -122,7 +122,7 @@ public:
     void setNotes(string n) { notes_ = n; }
 };
 
-// Classes Day------------------------
+// Classes Day--------------------------------------------------------------------------------------
 class clsDay {
 private:
     string Date_;
@@ -207,7 +207,7 @@ public:
         data << day.getNextProblemId() << '\n';
         vector<clsProblem> problems = day.getProblems();
         for (clsProblem P : problems) {
-            data << "PROBLEM"<< P.getId() << ' '<< P.getState() << ' ';
+            data << "PROBLEM "<< P.getId() << ' '<< P.getState() << ' ';
             if (P.getState() == "Upsolve") {data << quoted(P.getLink()) << '\n';}
             else {
                 data << P.getTime() << ' '<< quoted(P.getLink()) << ' '<< quoted(P.getTopic()) << ' '<< quoted(P.getNotes()) << '\n';
@@ -235,8 +235,18 @@ public:
             stringstream row(line);
             string type, state, link, topic, notes;
             int id, time;
-            if (!(row >> type >> id >> state)) continue;
-            if (type != "PROBLEM") continue;
+            if (!(row >> type)) continue;
+            if (type == "PROBLEM") {
+                if (!(row >> id)) continue;
+            }
+            else if (type.size() > 7 && type.substr(0, 7) == "PROBLEM") {
+                stringstream idData(type.substr(7));
+                if (!(idData >> id)) continue;
+            }
+            else {
+                continue;
+            }
+            if (!(row >> state)) continue;
             if (state == "Upsolve") {
                 if (!(row >> quoted(link))) continue;
                 clsProblem P(id, link, 3);
@@ -253,7 +263,7 @@ public:
     }
 };
 
-// Classes needtoupsole-------------------
+// Classes needtoupsole------------------------------------------------------------------------------------------
 class clsUpsolveReference {
 private:
     string Date_;
@@ -317,7 +327,7 @@ public:
     }
 };
 
-// class Daily Tracker storage-----------------------
+// class Daily Tracker storage---------------------------------------------------------------------------------
 class clsDailyTrackerStorage {
 public:
     static bool startDay() {
@@ -386,7 +396,7 @@ public:
     }
 };
 
-// Class Template-------------------------------
+// Class Template-------------------------------------------------------------------------------------------------------
 class clsTemplate {
 private:
     string Name_;
@@ -512,7 +522,7 @@ public:
     }
 };
 
-//Class category---------------------------------------------------------
+//Class category--------------------------------------------------------------------------------------------------------
 class clsCategory {
 private:
     int Id_;
@@ -737,7 +747,7 @@ public:
     }
 };
 
-// classes Search Engine -------------------------------------------------------
+// classes Search Engine -----------------------------------------------------------------------------------------------
 struct clsRangeEntry {
     int Start;
     int Length;
@@ -954,7 +964,7 @@ public:
     }
 };
 
-// index managment
+// index managment------------------------------------------------------------------------------------------------------
 class clsCategoriesIndex{
 private:
     vector<clsCategoryIndexEntry> Categories_;
@@ -1234,6 +1244,76 @@ public:
         rebuildCategoriesIndex();
         return true;
     }
+    bool startDay() {
+        if (!clsDailyTrackerStorage::startDay()) {
+            return false;
+        }
+        addDay(getCurrentDate());
+        return true;
+    }
+    bool deleteCategory(clsCategories& categories, int id) {
+        if (!clsCategoriesStorage::deleteCategory(categories, id)) {
+            return false;
+        }
+        removeCategoryTemplateIndex(id);
+        return true;
+    }
+    bool addTemplate(clsCategory& category, clsTemplate T, string content) {
+        if (!clsTemplateStorage::createTemplate(category.getName(), T, content)) {
+            return false;}
+        category.addTemplate(T);
+        return rebuildCategoryTemplateIndex(category.getId());
+    }
+    bool importTemplate(clsCategory& category, fs::path source, clsTemplate T) {
+        if (!clsTemplateStorage::copyTemplate(source, category.getName(), T)) {
+            return false;
+        }
+        category.addTemplate(T);
+        return rebuildCategoryTemplateIndex(category.getId());
+    }
+    bool renameTemplate(clsCategory& category, clsTemplate& T, string newName) {
+        if (!clsTemplateStorage::renameTemplate(category.getName(), T, newName)) {
+            return false;
+        }
+        return rebuildCategoryTemplateIndex(category.getId());
+    }
+    bool deleteTemplate(clsCategory& category, clsTemplate T) {
+        clsTemplateStorage::deleteTemplate(category.getName(), T);
+        category.removeTemplate(T.getFullName());
+        return rebuildCategoryTemplateIndex(category.getId());
+    }
+    int addProblem(clsDay& day, string link, int state,int time, string topic, string notes) {
+        int id = clsDailyTrackerStorage::addProblem(day, link, state, time, topic, notes);
+        rebuildDayProblemsIndex(day.getDate());
+        return id;
+    }
+    bool editProblemTopic(clsDay& day, int problemId, string topic) {
+        if (!clsDailyTrackerStorage::editProblemTopic(day, problemId, topic)) {return false;}
+        return rebuildDayProblemsIndex(day.getDate());
+    }
+    bool editProblemNotes(clsDay& day, int problemId, string notes) {
+        if (!clsDailyTrackerStorage::editProblemNotes(day, problemId, notes)) {
+            return false;
+        }
+        return rebuildDayProblemsIndex(day.getDate());
+    }
+    bool editProblemTime(clsDay& day, int problemId, int time) {
+        return clsDailyTrackerStorage::editProblemTime(day, problemId, time);
+    }
+    bool removeProblem(clsDay& day, clsNeedToUpsolve& upsolve, int problemId) {
+        if (!clsDailyTrackerStorage::removeProblem(day, upsolve, problemId)) {
+            return false;
+        }
+        return rebuildDayProblemsIndex(day.getDate());
+    }
+    bool removeFromNeedToUpsolve(clsNeedToUpsolve& upsolve,string date,int problemId) {
+        return clsDailyTrackerStorage::removeFromNeedToUpsolve(
+            upsolve, date, problemId
+        );
+    }
+    int addUpsolveProblem(clsDay& day,clsNeedToUpsolve& upsolve,string link) {
+        return clsDailyTrackerStorage::addUpsolveProblem(day, upsolve, link);
+    }
     void rebuildCategoriesIndex() {
         CategoriesIndex_ = clsIndexBuilder::buildCategoriesIndex();
         clsIndexStorage::saveCategoriesIndex(CategoriesIndex_);
@@ -1362,6 +1442,9 @@ public:
     void addDay(string date) {
         rebuildDaysIndex();
         rebuildDayProblemsIndex(date);
+    }
+    void editTemplate(clsCategory& category, clsTemplate T, string content) {
+        clsTemplateStorage::editTemplate(category.getName(), T, content);
     }
     void addCategory(int categoryId) {
         rebuildCategoriesIndex();

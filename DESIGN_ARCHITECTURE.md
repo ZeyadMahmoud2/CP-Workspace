@@ -323,12 +323,12 @@ Every searchable index follows a common internal structure.
 
 | Index File | Contents |
 |---|---|
-| `Categories.txt` | Category registry and searchable Category names |
-| `<CategoryID>.txt` | Template records and Corpus of template filenames |
-| `<date>.txt` | Problem references and Corpus of Topic and Notes |
-| `Days.txt` | Registry of existing Days and their references |
+| `Categories.txt` | Category IDs and names |
+| `<CategoryID>.txt` | Template names and extensions for one Category |
+| `<date>.txt` | Problem IDs, Topics, and Notes for one Day |
+| `Days.txt` | Registry of existing Days |
 
-`Days.txt` is a registry file, not a searchable Suffix Array index. Its purpose is to identify the existing Days and their individual search engines.
+`Days.txt` is a registry file, not a searchable Suffix Array index. Its purpose is to identify the existing Days and their individual search indexes.
 
 ### 4.3. Corpus
 
@@ -382,6 +382,149 @@ Complexity:
 Searching uses two binary searches to identify the beginning and end of the matching suffix range.
 
 No LCP Array is required.
+
+### 4.6. Plain-Text Index Serialization Format
+
+All search index files use plain-text serialization.
+
+String fields are written and read using C++ `std::quoted`. This preserves spaces and supports empty strings, quotation marks, and backslashes.
+
+Each record occupies one line.
+
+The index files store the information required to reconstruct their corresponding in-memory index. The Corpus, Range Mapping, and Suffix Array are rebuilt from these records when the index is loaded; they are not serialized separately.
+
+#### A. Categories Index
+
+**File:**
+
+```text
+Indexes/Templates/Categories.txt
+```
+
+Each line contains:
+
+```text
+<CategoryID> "<CategoryName>"
+```
+
+Example:
+
+```text
+1 "Dynamic Programming"
+2 "Graphs"
+3 "Data Structures"
+```
+
+The Category ID is stored as an integer, followed by the quoted Category name.
+
+When loaded, each record is added to `clsCategoriesIndex`, and its searchable Category name is added to the SearchableIndex.
+
+#### B. Category Template Index
+
+**File:**
+
+```text
+Indexes/Templates/<CategoryID>.txt
+```
+
+Each line contains:
+
+```text
+"<TemplateName>" "<Extension>"
+```
+
+Example:
+
+```text
+"LIS" ".cpp"
+"Binary Search" ".cpp"
+"Graph Template" ".txt"
+```
+
+The Template name and extension are stored separately.
+
+The extension retains its leading dot.
+
+The Category ID is determined by the index filename and does not need to be repeated inside the file.
+
+When loaded, each record is reconstructed as a `clsTemplate`. Its full filename, consisting of its name and extension, is added to the SearchableIndex.
+
+The local Template Record ID is its position in the loaded Template collection, starting from zero.
+
+#### C. Day Problems Index
+
+**File:**
+
+```text
+Indexes/DailyTracker/<date>.txt
+```
+
+Each line contains:
+
+```text
+<ProblemID> "<Topic>" "<Notes>"
+```
+
+Example:
+
+```text
+1 "binary_search" "binary search on answer"
+2 "trees" "binary lifting"
+3 "#" "#"
+```
+
+The Problem ID is stored as an integer, followed by the quoted Topic and Notes.
+
+Only Accepted and Hint Problems are included in this index. Upsolve Problems are excluded because they do not have searchable Topic or Notes fields.
+
+When loaded, each record is added to `clsDayProblemsIndex`:
+
+- Topic is added as a searchable segment with the field `TOPIC`.
+- Notes is added as a searchable segment with the field `NOTES`.
+
+The two fields retain the same Problem ID, so a Problem matching both fields appears only once in the search results.
+
+Values such as `#` may be stored in the index record, but they are not added as searchable Corpus segments.
+
+#### D. Days Registry
+
+**File:**
+
+```text
+Indexes/DailyTracker/Days.txt
+```
+
+Each line contains:
+
+```text
+"<date>"
+```
+
+Example:
+
+```text
+"28-11-2026"
+"27-11-2026"
+"26-11-2026"
+```
+
+Each record contains one quoted date.
+
+The records are stored from newest to oldest.
+
+When loaded, each date is added to `clsDaysIndex`.
+
+This file is a registry only. It does not contain a Corpus, Range Mapping, or Suffix Array.
+
+#### Serialization and Loading Rules
+
+- The serialization order of records is preserved during reading and reconstruction.
+- Each string field uses `std::quoted` for both writing and reading.
+- Each record is separated by a newline.
+- Empty strings are valid serialized string values.
+- The original data remains the source of truth.
+- The serialized index records are sufficient to rebuild the corresponding in-memory searchable structures.
+- The Corpus, Range Mapping, and Suffix Array are reconstructed during loading using the same index-building logic used for newly built indexes.
 
 ---
 
@@ -772,18 +915,5 @@ Prepare a usable application release:
 14. Problem State is independent of Need to Upsolve membership.
 15. Search Engines return result data, while application pages handle display and navigation.
 16. The application follows Composition over Inheritance.
-
----
-
-## 12. Left for Implementation
-
-The following details will be determined during the implementation phases:
-
-- Exact line-by-line serialization format of each `.txt` index.
-- Exact serialization format of `Day.data`.
-- Detailed memory representation of index records.
-- Error recovery for missing or corrupted data and indexes.
-- Safe index writing and replacement.
-- Exact interfaces between classes and modules.
-
-These implementation details must follow the architecture and the agreed functional requirements without changing the application's intended behavior.
+17. Index files store the records needed to reconstruct their in-memory searchable structures.
+18. Corpus, Range Mapping, and Suffix Array are rebuilt when an index is loaded.
