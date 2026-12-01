@@ -45,6 +45,8 @@ struct clsCategoryIndexEntry {int Id;string Name;};
 struct clsProblemIndexEntry {int Id;string Topic;string Notes;};
 struct clsTemplateMatch {int TemplateIndex;};
 struct clsCategorySearchGroup {int CategoryID;bool CategoryNameMatched = false;vector<clsTemplateMatch> Templates;};
+struct clsProblemMatch {int ProblemID;};
+struct clsDaySearchGroup {string Date;vector<clsProblemMatch> Problems;};
 
 // class FileSM to organize Files operations---------------------------------------------------
 class clsFileSystemManager {
@@ -1495,6 +1497,24 @@ public:
         return results;
     }
 };
+
+// Daily Tracker Search Engines----------------------
+class clsDaySearchEngine {
+private:
+    clsDayProblemsIndex& Index_;
+public:
+    clsDaySearchEngine(clsDayProblemsIndex& index)
+        : Index_(index) {}
+    vector<clsProblemMatch> search(string query) {
+        vector<int> ids = Index_.search(query);
+        vector<clsProblemMatch> matches;
+        for (int id : ids) {
+            matches.push_back({id});
+        }
+        return matches;
+    }
+};
+
 // globle managers------------------------------------------------------------------
 clsIndexManager IndexManager;
 
