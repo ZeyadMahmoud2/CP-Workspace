@@ -317,7 +317,7 @@ public:
     }
 };
 
-// class Daily Tracker storage---------------------
+// class Daily Tracker storage-----------------------
 class clsDailyTrackerStorage {
 public:
     static bool startDay() {
