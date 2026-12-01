@@ -1514,7 +1514,30 @@ public:
         return matches;
     }
 };
-
+class clsDaysSearchEngine {
+private:
+    clsIndexManager& IndexManager_;
+public:
+    clsDaysSearchEngine(clsIndexManager& indexManager)
+        : IndexManager_(indexManager) {}
+    vector<clsDaySearchGroup> search(string query) {
+        vector<clsDaySearchGroup> results;
+        vector<string> dates =
+            IndexManager_.getDaysIndex().getDates();
+        for (string date : dates) {
+            clsDayProblemsIndex* index =IndexManager_.getDayProblemsIndex(date);
+            if (index == nullptr) continue;
+            clsDaySearchEngine engine(*index);
+            vector<clsProblemMatch> matches =engine.search(query);
+            if (matches.empty()) continue;
+            clsDaySearchGroup group;
+            group.Date = date;
+            group.Problems = matches;
+            results.push_back(group);
+        }
+        return results;
+    }
+};
 // globle managers------------------------------------------------------------------
 clsIndexManager IndexManager;
 

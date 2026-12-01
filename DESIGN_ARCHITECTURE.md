@@ -226,21 +226,12 @@ This is the smallest Daily Tracker Search Engine.
 
 Each recorded Day has its own independent search engine and index file.
 
-Example:
-
-```text
-Indexes/
-└── DailyTracker/
-    ├── 27-11-2026.txt
-    └── 28-11-2026.txt
-```
-
 **Responsibilities:**
 
-- Search the Problems belonging to one Day.
-- Search only the `Topic` and `Notes` fields.
-- Use its own independent index.
-- Return matching Problems using their Problem IDs.
+- Search only the `Topic` and `Notes` fields of Problems belonging to one Day.
+- Use the corresponding `DayProblemsIndex`.
+- Return matching Problems using their original Problem IDs.
+- Return each matching Problem only once, even when both Topic and Notes match the query.
 
 It does not search:
 
@@ -249,34 +240,45 @@ It does not search:
 - Problem State.
 - Data belonging to other Days.
 
-If the query matches both Topic and Notes of the same Problem, the Problem must appear only once in the results.
+The `clsDaySearchEngine` receives a reference to one `clsDayProblemsIndex` and delegates the actual substring search to that index.
+
+The `SearchableIndex` maps matching Corpus positions to their original Problem IDs and removes duplicate IDs from the results.
+
+**Result Data**
+
+The engine returns a collection of `clsProblemMatch` records. Each record contains the matching Problem ID.
+
+The Day context identifies the original Day to which these Problem IDs belong.
 
 ### 3.5. DaysSearchEngine
 
 **Scope:** The entire Daily Tracker.
 
-This is the larger version of DaySearchEngine.
+This is the global Daily Tracker Search Engine.
 
-It combines two operations:
+It searches across all recorded Days by reusing their local DaySearchEngines.
 
-**A. Days Registry**
+**Execution Flow**
 
-- Uses `Days.txt`.
-- Reads the list of recorded Days.
-- Identifies the index belonging to each Day.
+1. Read the recorded dates from `DaysIndex`.
+2. Retrieve the corresponding `DayProblemsIndex` for each date through `IndexManager`.
+3. Execute `DaySearchEngine` for that Day.
+4. Collect the matching Problems.
+5. Create a result group containing the Day date and its matching Problems.
+6. Exclude Days that have no matching Problems.
 
-**B. Day Search Results**
+**Result Behavior**
 
-- Executes the DaySearchEngine of every recorded Day.
-- Collects the matching Problems.
-- Associates each result with its original Day.
-- Groups the results by Day.
+- Results are grouped by Day.
+- Only Days containing matching Problems are returned.
+- Only matching Problems are included under each Day.
+- The order of Days follows the order provided by `DaysIndex`, from newest to oldest.
+- Each Problem is identified by its original Problem ID within its Day.
+- The combination of the Day date and Problem ID identifies the original Problem.
 
-Only Days containing matching Problems appear in the results.
+Selecting a Day result allows the application to load its normal Day data and display all its Problems, not only the matching ones.
 
-The engine uses `Days.txt` to identify and enumerate the available Days. It does not introduce date searching, because the agreed search requirements cover Topic and Notes only.
-
-The selected Day opens its normal Day Page and displays all its Problems, not just the matching ones.
+The Search Engine returns result data only. It does not handle console output or navigation.
 
 ### 3.6. MainSearchEngine
 
@@ -710,22 +712,49 @@ The architecture follows **Composition over Inheritance**.
 
 | Class | Responsibility |
 |---|---|
-| `TemplateSearchEngine` | Search Template filenames inside one Category |
-| `CategoriesSearchEngine` | Search Category names and collect Template search results |
-| `DaySearchEngine` | Search Topic and Notes inside one Day |
-| `DaysSearchEngine` | Collect Day search results and group them by Day |
+| `clsTemplateSearchEngine` | Search Template filenames inside one Category |
+| `clsCategoriesSearchEngine` | Search Category names and collect Template search results |
+| `clsDaySearchEngine` | Search Topic and Notes inside one Day |
+| `clsDaysSearchEngine` | Collect Day search results and group them by Day |
 | `MainSearchEngine` | Dispatch the query to the selected global search engine |
+
+Each Search Engine uses the corresponding index managed by `clsIndexManager`.
+
+Local Search Engines operate on one index, while global Search Engines reuse the local engines to collect and organize results.
 
 ### 8.5. Search Results
 
 | Structure | Responsibility |
 |---|---|
-| `TemplateMatch` | Carry references to matching Templates |
-| `CategorySearchGroup` | Group matching Categories and their Templates |
-| `ProblemMatch` | Carry a matching Problem ID and its relevant references |
-| `DaySearchGroup` | Group matching Problems under their original Day |
+| `clsTemplateMatch` | Store the local Template index position of a matching Template |
+| `clsCategorySearchGroup` | Group matching Templates under a Category and indicate whether the Category name matched |
+| `clsProblemMatch` | Store the original Problem ID of a matching Problem |
+| `clsDaySearchGroup` | Group matching Problems under their original Day date |
 
-Search Engines return result data. The corresponding application pages are responsible for displaying the results and handling navigation.
+**Template Search Results**
+
+`clsCategorySearchGroup` contains:
+
+- `CategoryID`
+- `CategoryNameMatched`
+- Matching Template references
+
+A Category appears when its name matches the query or at least one of its Templates matches.
+
+Only matching Templates are included in the group.
+
+**Daily Tracker Search Results**
+
+`clsProblemMatch` contains the original `ProblemID`.
+
+`clsDaySearchGroup` contains:
+
+- `Date`
+- Matching Problem references
+
+The Day date and Problem ID together identify the original Problem.
+
+Search Engines return result data. The corresponding application pages are responsible for displaying the results, retrieving full original records when required, and handling navigation.
 
 ---
 
