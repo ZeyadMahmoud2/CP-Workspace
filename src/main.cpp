@@ -867,7 +867,9 @@ private:
 public:
     void addSegment(string text, int recordId, string field = "") {
         text = normalizeText(text);
-        if (text.empty()) return;
+        if (text.empty() || text.find('#') != string::npos) {
+            return;
+        }
         clsRangeEntry R;
         R.Start = (int)(Text_.size());
         R.Length = (int)(text.size());
@@ -1023,17 +1025,11 @@ public:
     vector<int> getSuffixArray() {
         return SuffixArray_;
     }
-    vector<int> search(string pattern) {
-        pattern = normalizeText(pattern);
-
-        if (pattern.empty() || pattern.find('#') != string::npos) {
-            return {};
-        }
-
+    vector<int> search(const string& pattern) {
+        if (pattern.empty()) return {};
         int l = lowerBound(pattern);
         int r = upperBound(pattern);
         vector<int> positions;
-
         for (int i = l; i < r; i++) {
             positions.push_back(SuffixArray_[i]);
         }
@@ -1055,7 +1051,9 @@ public:
     }
     vector<int> search(string pattern) {
         pattern = normalizeText(pattern);
-        if (pattern.empty()) return {};
+        if (pattern.empty() || pattern.find('#') != string::npos) {
+            return {};
+        }
         vector<int> positions = SuffixArray_.search(pattern);
         vector<int> results;
         for (int position : positions) {
