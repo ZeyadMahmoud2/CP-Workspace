@@ -39,6 +39,11 @@ string normalizeText(string text) {
     return text;
 }
 
+// useful structs ---------------
+
+struct clsCategoryIndexEntry {int Id;string Name;};
+struct clsProblemIndexEntry {int Id;string Topic;string Notes;};
+
 // class FileSM to organize Files operations--------------------------------
 class clsFileSystemManager {
 public:
@@ -64,12 +69,7 @@ public:
 // Init Workspace--------------------------------------------------
 void init() {
     PWSTR rawPath = nullptr;
-    HRESULT result = SHGetKnownFolderPath(
-        FOLDERID_Desktop,
-        0,
-        nullptr,
-        &rawPath
-    );
+    HRESULT result = SHGetKnownFolderPath(FOLDERID_Desktop,0,nullptr,&rawPath);
     fs::path desktopPath(rawPath);
     CoTaskMemFree(rawPath);
     WORKSPACE = desktopPath / L"CP Workspace";
@@ -79,11 +79,9 @@ void init() {
     clsFileSystemManager::createD(Tidx_dir());
     clsFileSystemManager::createD(Didx_dir());
     clsFileSystemManager::creatF(upsolve_dir());
-    clsFileSystemManager::creatF(
-        Tidx_dir() / "Categories.txt");
+    clsFileSystemManager::creatF(Tidx_dir() / "Categories.txt");
     clsFileSystemManager::creatF(categories_data());
-    clsFileSystemManager::creatF(
-        Didx_dir() / "Days.txt");
+    clsFileSystemManager::creatF(Didx_dir() / "Days.txt");
 }
 // Data Modles ---------------------------------------------
 
@@ -95,50 +93,30 @@ private:
     string State_;
     int Time_ = 0;
     string Topic_, notes_;
-
 public:
     clsProblem(int id, string link, int state) {
         Id_ = id;
         Link_ = link;
-
-        if (state == 1) {
-            State_ = "Accepted";
-        }
-        else if (state == 2) {
-            State_ = "Hint";
-        }
-        else {
-            State_ = "Upsolve";
-        }
+        if (state == 1) {State_ = "Accepted";}
+        else if (state == 2) {State_ = "Hint";}
+        else {State_ = "Upsolve";}
     }
-
-    clsProblem(int id, string link, int state, int time,
-               string topic, string notes) {
+    clsProblem(int id, string link, int state, int time,string topic, string notes) {
         Id_ = id;
         Link_ = link;
-
-        if (state == 1) {
-            State_ = "Accepted";
-        }
-        else if (state == 2) {
-            State_ = "Hint";
-        }
-        else {
-            State_ = "Upsolve";
-        }
-
+        if (state == 1) {State_ = "Accepted";}
+        else if (state == 2) {State_ = "Hint";}
+        else {State_ = "Upsolve";}
         Time_ = time;
         Topic_ = topic;
         notes_ = notes;
     }
-
     int getId() { return Id_; }
     string getLink() { return Link_; }
     string getState() { return State_; }
     int getTime() { return Time_; }
     string getTopic() { return Topic_; }
     string getNotes() { return notes_; }
-
     void setTime(int t) { Time_ = t; }
     void setTopic(string t) { Topic_ = t; }
     void setNotes(string n) { notes_ = n; }
@@ -150,66 +128,47 @@ private:
     string Date_;
     vector<clsProblem> Problems_;
     int NextProblemId_ = 1;
-
 public:
     clsDay() {
         Date_ = getCurrentDate();
     }
-
     clsDay(string date) {
         Date_ = date;
     }
-
     clsDay(string date, int nextId, vector<clsProblem> problems) {
         Date_ = date;
         NextProblemId_ = nextId;
         Problems_ = problems;
     }
-
     string getDate() { return Date_; }
     int getNextProblemId() { return NextProblemId_; }
     int getProblemsCount() { return Problems_.size(); }
-
-    vector<clsProblem> getProblems() {
-        return Problems_;
-    }
-
+    vector<clsProblem> getProblems() {return Problems_;}
     clsProblem* getProblem(int id) {
         for (clsProblem& P : Problems_) {
             if (P.getId() == id) {
                 return &P;
             }
         }
-
         return nullptr;
     }
-
     int getTotalMinutes() {
         int total = 0;
-
         for (clsProblem& P : Problems_) {
             total += P.getTime();
         }
-
         return total;
     }
-
     int addProblem(string link, int state) {
         clsProblem P(NextProblemId_, link, state);
         Problems_.push_back(P);
-
         return NextProblemId_++;
     }
-
-    int addProblem(string link, int state, int time,
-                   string topic, string notes) {
+    int addProblem(string link, int state, int time,string topic, string notes) {
         clsProblem P(NextProblemId_, link, state, time, topic, notes);
-
         Problems_.push_back(P);
-
         return NextProblemId_++;
     }
-
     bool removeProblem(int id) {
         for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
             if (it->getId() == id) {
@@ -217,33 +176,24 @@ public:
                 return true;
             }
         }
-
         return false;
     }
 
     bool editProblemTime(int id, int time) {
         clsProblem* P = getProblem(id);
-
         if (P == nullptr) return false;
-
         P->setTime(time);
         return true;
     }
-
     bool editProblemTopic(int id, string topic) {
         clsProblem* P = getProblem(id);
-
         if (P == nullptr) return false;
-
         P->setTopic(topic);
         return true;
     }
-
     bool editProblemNotes(int id, string notes) {
         clsProblem* P = getProblem(id);
-
         if (P == nullptr) return false;
-
         P->setNotes(notes);
         return true;
     }
@@ -252,97 +202,53 @@ class clsDayStorage {
 public:
     static void saveDay(clsDay day) {
         fs::path dayDir = DT_dir() / day.getDate();
-
         clsFileSystemManager::createD(dayDir);
-
         stringstream data;
-
         data << day.getNextProblemId() << '\n';
-
         vector<clsProblem> problems = day.getProblems();
-
         for (clsProblem P : problems) {
-            data << "PROBLEM "
-                 << P.getId() << ' '
-                 << P.getState() << ' ';
-
-            if (P.getState() == "Upsolve") {
-                data << quoted(P.getLink()) << '\n';
-            }
+            data << "PROBLEM"<< P.getId() << ' '<< P.getState() << ' ';
+            if (P.getState() == "Upsolve") {data << quoted(P.getLink()) << '\n';}
             else {
-                data << P.getTime() << ' '
-                     << quoted(P.getLink()) << ' '
-                     << quoted(P.getTopic()) << ' '
-                     << quoted(P.getNotes()) << '\n';
+                data << P.getTime() << ' '<< quoted(P.getLink()) << ' '<< quoted(P.getTopic()) << ' '<< quoted(P.getNotes()) << '\n';
             }
         }
-
-
-        clsFileSystemManager::writeF(
-            dayDir / "Day.txt",
-            data.str()
-        );
+        clsFileSystemManager::writeF(dayDir / "Day.txt",data.str());
     }
     static bool createDay() {
         clsDay day;
-
         fs::path dayFile = DT_dir() / day.getDate() / "Day.txt";
-
-        if (fs::exists(dayFile)) {
-            return false;
-        }
-
+        if (fs::exists(dayFile)) return false;
         saveDay(day);
-
         return true;
     }
-
     static clsDay loadDay(string date) {
-        string content = clsFileSystemManager::readF(
-            DT_dir() / date / "Day.txt"
-        );
-
+        string content = clsFileSystemManager::readF(DT_dir() / date / "Day.txt");
         stringstream data(content);
-
         int nextId = 1;
         data >> nextId;
-
         string line;
         getline(data, line);
-
         vector<clsProblem> problems;
-
         while (getline(data, line)) {
             if (line.empty()) continue;
-
             stringstream row(line);
-
             string type, state, link, topic, notes;
             int id, time;
-
             if (!(row >> type >> id >> state)) continue;
-
             if (type != "PROBLEM") continue;
-
             if (state == "Upsolve") {
                 if (!(row >> quoted(link))) continue;
-
                 clsProblem P(id, link, 3);
                 problems.push_back(P);
             }
             else if (state == "Accepted" || state == "Hint") {
-                if (!(row >> time
-                          >> quoted(link)
-                          >> quoted(topic)
-                          >> quoted(notes))) continue;
-
+                if (!(row >> time>> quoted(link)>> quoted(topic)>> quoted(notes))) continue;
                 int stateCode = (state == "Accepted" ? 1 : 2);
-
                 clsProblem P(id, link, stateCode, time, topic, notes);
                 problems.push_back(P);
             }
         }
-
         return clsDay(date, nextId, problems);
     }
 };
@@ -352,48 +258,36 @@ class clsUpsolveReference {
 private:
     string Date_;
     int ProblemId_;
-
 public:
     clsUpsolveReference(string date, int problemId) {
         Date_ = date;
         ProblemId_ = problemId;
     }
-
     string getDate() { return Date_; }
     int getProblemId() { return ProblemId_; }
 };
 class clsNeedToUpsolve {
 private:
     vector<clsUpsolveReference> Problems_;
-
 public:
     vector<clsUpsolveReference> getProblems() {
         return Problems_;
     }
-
     bool addProblem(string date, int problemId) {
         for (clsUpsolveReference& P : Problems_) {
-            if (P.getDate() == date &&
-                P.getProblemId() == problemId) {
-                return false;
-                }
+            if (P.getDate() == date &&P.getProblemId() == problemId) return false;
         }
-
         clsUpsolveReference P(date, problemId);
         Problems_.push_back(P);
-
         return true;
     }
     bool removeProblem(string date, int problemId) {
         for (auto it = Problems_.begin(); it != Problems_.end(); it++) {
-            if (it->getDate() == date &&
-                it->getProblemId() == problemId) {
-
+            if (it->getDate() == date &&it->getProblemId() == problemId) {
                 Problems_.erase(it);
                 return true;
                 }
         }
-
         return false;
     }
 };
@@ -401,34 +295,24 @@ class clsNeedToUpsolveStorage {
 public:
     static void saveNeedToUpsolve(clsNeedToUpsolve upsolve) {
         stringstream data;
-
         vector<clsUpsolveReference> problems = upsolve.getProblems();
-
         for (clsUpsolveReference P : problems) {
-            data << quoted(P.getDate()) << ' '
-                 << P.getProblemId() << '\n';
+            data << quoted(P.getDate()) << ' '<< P.getProblemId() << '\n';
         }
-
         clsFileSystemManager::writeF(
             upsolve_dir(),
             data.str()
         );
     }
-
     static clsNeedToUpsolve loadNeedToUpsolve() {
         string content = clsFileSystemManager::readF(upsolve_dir());
-
         stringstream data(content);
-
         clsNeedToUpsolve upsolve;
-
         string date;
         int problemId;
-
         while (data >> quoted(date) >> problemId) {
             upsolve.addProblem(date, problemId);
         }
-
         return upsolve;
     }
 };
@@ -1070,10 +954,416 @@ public:
     }
 };
 
+// index managment
+class clsCategoriesIndex{
+private:
+    vector<clsCategoryIndexEntry> Categories_;
+    clsSearchableIndex SearchableIndex_;
+public:
+    void addCategory(int id, string name) {
+        Categories_.push_back({id, name});
+        SearchableIndex_.addSegment(name, id);
+    }
+    void build() {SearchableIndex_.build();}
+    vector<int> search(string pattern) {return SearchableIndex_.search(pattern);}
+    vector<clsCategoryIndexEntry> getCategories() {return Categories_;}
+};
+class clsCategoryTemplateIndex {
+private:
+    int CategoryID_;
+    vector<clsTemplate> Templates_;
+    clsSearchableIndex SearchableIndex_;
 
+public:
+    clsCategoryTemplateIndex(int categoryId) {
+        CategoryID_ = categoryId;
+    }
+    void addTemplate(clsTemplate T) {
+        int id = (int)(Templates_.size());
 
+        Templates_.push_back(T);
+
+        SearchableIndex_.addSegment(
+            T.getFullName(), id
+        );
+    }
+    void build() {
+        SearchableIndex_.build();
+    }
+    vector<int> search(string pattern) {
+        return SearchableIndex_.search(pattern);
+    }
+    int getCategoryID() {
+        return CategoryID_;
+    }
+    clsTemplate* getTemplate(int id) {
+        if (id < 0 || id >= (int)(Templates_.size())) {
+            return nullptr;
+        }
+        return &Templates_[id];
+    }
+    vector<clsTemplate> getTemplates() {
+        return Templates_;
+    }
+};
+class clsDaysIndex {
+private:
+    vector<string> Dates_;
+public:
+    void addDay(string date) {
+        Dates_.push_back(date);
+    }
+    bool removeDay(string date) {
+        for (auto it = Dates_.begin(); it != Dates_.end(); it++) {
+            if (*it == date) {
+                Dates_.erase(it);
+                return true;
+            }
+        }
+
+        return false;
+    }
+    vector<string> getDates() {
+        return Dates_;
+    }
+    int getDaysCount() {
+        return (int)(Dates_.size());
+    }
+};
+class clsDayProblemsIndex {
+private:
+    vector<clsProblemIndexEntry> Problems_;
+    clsSearchableIndex SearchableIndex_;
+
+public:
+    void addProblem(int problemId, string topic, string notes) {
+        Problems_.push_back({problemId, topic, notes});
+
+        SearchableIndex_.addSegment(topic, problemId, "TOPIC");
+        SearchableIndex_.addSegment(notes, problemId, "NOTES");
+    }
+    void build() {
+        SearchableIndex_.build();
+    }
+    vector<int> search(string pattern) {
+        return SearchableIndex_.search(pattern);
+    }
+    vector<clsProblemIndexEntry> getProblems() {
+        return Problems_;
+    }
+};
+class clsIndexBuilder {
+public:
+    static clsCategoriesIndex buildCategoriesIndex() {
+        clsCategories categories =
+            clsCategoriesStorage::loadCategories();
+        clsCategoriesIndex index;
+        vector<clsCategory> list = categories.getCategories();
+        for (clsCategory C : list) {
+            index.addCategory(C.getId(), C.getName());
+        }
+        index.build();
+        return index;
+    }
+    static clsCategoryTemplateIndex buildCategoryTemplateIndex(clsCategory category) {
+        clsCategoryTemplateIndex index(category.getId());
+
+        vector<clsTemplate> templates = category.getTemplates();
+
+        for (clsTemplate T : templates) {
+            index.addTemplate(T);
+        }
+
+        index.build();
+
+        return index;
+    }
+    static clsDayProblemsIndex buildDayProblemsIndex(string date) {
+        clsDay day = clsDayStorage::loadDay(date);
+        clsDayProblemsIndex index;
+        vector<clsProblem> problems = day.getProblems();
+        for (clsProblem P : problems) {
+            if (P.getState() == "Upsolve") continue;
+            index.addProblem(
+                P.getId(),
+                P.getTopic(),
+                P.getNotes()
+            );
+        }
+        index.build();
+
+        return index;
+    }
+    static clsDaysIndex buildDaysIndex() {
+        clsDaysIndex index;
+        vector<string> dates;
+        for (auto& entry : fs::directory_iterator(DT_dir())) {
+            if (entry.is_directory() &&
+                fs::exists(entry.path() / "Day.txt")) {
+                dates.push_back(entry.path().filename().string());
+                }
+        }
+        sort(dates.begin(), dates.end(),
+             [](const string& a, const string& b) {
+                 string dateA = a.substr(6, 4) + a.substr(3, 2) + a.substr(0, 2);
+                 string dateB = b.substr(6, 4) + b.substr(3, 2) + b.substr(0, 2);
+                 return dateA > dateB;
+             });
+        for (string date : dates) {
+            index.addDay(date);
+        }
+        return index;
+    }
+};
+class clsIndexStorage {
+public:
+    static void saveCategoriesIndex(clsCategoriesIndex index) {
+        stringstream data;
+        vector<clsCategoryIndexEntry> categories =index.getCategories();
+        for (clsCategoryIndexEntry C : categories) {
+            data << C.Id << ' '
+                 << quoted(C.Name) << '\n';
+        }
+        clsFileSystemManager::writeF(Tidx_dir() / "Categories.txt",data.str());
+    }
+    static clsCategoriesIndex loadCategoriesIndex() {
+        string content = clsFileSystemManager::readF(
+            Tidx_dir() / "Categories.txt"
+        );
+        stringstream data(content);
+        clsCategoriesIndex index;
+        int id;
+        string name;
+        while (data >> id >> quoted(name)) {
+            index.addCategory(id, name);
+        }
+        index.build();
+        return index;
+    }
+    static void saveCategoryTemplateIndex(clsCategoryTemplateIndex index) {
+        stringstream data;
+
+        vector<clsTemplate> templates = index.getTemplates();
+
+        for (clsTemplate T : templates) {
+            data << quoted(T.getName()) << ' '
+                 << quoted(T.getExtension()) << '\n';
+        }
+
+        clsFileSystemManager::writeF(
+            Tidx_dir() / (to_string(index.getCategoryID()) + ".txt"),
+            data.str()
+        );
+    }
+    static clsCategoryTemplateIndex loadCategoryTemplateIndex(int categoryId) {
+        clsCategoryTemplateIndex index(categoryId);
+        string content = clsFileSystemManager::readF(
+            Tidx_dir() / (to_string(categoryId) + ".txt")
+        );
+        stringstream data(content);
+        string name, extension;
+        while (data >> quoted(name) >> quoted(extension)) {
+            clsTemplate T(name, extension);
+            index.addTemplate(T);
+        }
+        index.build();
+        return index;
+    }
+    static void saveDayProblemsIndex(string date, clsDayProblemsIndex index) {
+        stringstream data;
+        vector<clsProblemIndexEntry> problems = index.getProblems();
+        for (clsProblemIndexEntry P : problems) {
+            data << P.Id << ' '
+                 << quoted(P.Topic) << ' '
+                 << quoted(P.Notes) << '\n';
+        }
+        clsFileSystemManager::writeF(
+            Didx_dir() / (date + ".txt"),
+            data.str()
+        );
+    }
+    static clsDayProblemsIndex loadDayProblemsIndex(string date) {
+        clsDayProblemsIndex index;
+        string content = clsFileSystemManager::readF(
+            Didx_dir() / (date + ".txt")
+        );
+        stringstream data(content);
+        int id;
+        string topic, notes;
+        while (data >> id >> quoted(topic) >> quoted(notes)) {
+            index.addProblem(id, topic, notes);
+        }
+        index.build();
+        return index;
+    }
+    static void saveDaysIndex(clsDaysIndex index) {
+        stringstream data;
+        vector<string> dates = index.getDates();
+        for (string date : dates) {
+            data << quoted(date) << '\n';
+        }
+        clsFileSystemManager::writeF(
+            Didx_dir() / "Days.txt",
+            data.str()
+        );
+    }
+    static clsDaysIndex loadDaysIndex() {
+        clsDaysIndex index;
+        string content = clsFileSystemManager::readF(
+            Didx_dir() / "Days.txt"
+        );
+        stringstream data(content);
+        string date;
+        while (data >> quoted(date)) {
+            index.addDay(date);
+        }
+        return index;
+    }
+};
+class clsIndexManager {
+private:
+    clsCategoriesIndex CategoriesIndex_;
+    vector<clsCategoryTemplateIndex> CategoryTemplateIndexes_;
+    clsDaysIndex DaysIndex_;
+    vector<pair<string, clsDayProblemsIndex>> DayProblemsIndexes_;
+public:
+    void rebuildCategoriesIndex() {
+        CategoriesIndex_ = clsIndexBuilder::buildCategoriesIndex();
+        clsIndexStorage::saveCategoriesIndex(CategoriesIndex_);
+    }
+    bool rebuildCategoryTemplateIndex(int categoryId) {
+        clsCategories categories = clsCategoriesStorage::loadCategories();
+        clsCategory* C = categories.getCategory(categoryId);
+        if (C == nullptr) return false;
+        clsCategoryTemplateIndex index =
+            clsIndexBuilder::buildCategoryTemplateIndex(*C);
+        bool found = false;
+        for (clsCategoryTemplateIndex& current : CategoryTemplateIndexes_) {
+            if (current.getCategoryID() == categoryId) {
+                current = index;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            CategoryTemplateIndexes_.push_back(index);
+        }
+        clsIndexStorage::saveCategoryTemplateIndex(index);
+        return true;
+    }
+    bool rebuildDayProblemsIndex(string date) {
+        clsDayProblemsIndex index =clsIndexBuilder::buildDayProblemsIndex(date);
+        bool found = false;
+        for (auto& entry : DayProblemsIndexes_) {
+            if (entry.first == date) {
+                entry.second = index;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            DayProblemsIndexes_.push_back({date, index});
+        }
+        clsIndexStorage::saveDayProblemsIndex(date, index);
+        return true;
+    }
+    void rebuildDaysIndex() {
+        DaysIndex_ = clsIndexBuilder::buildDaysIndex();
+        clsIndexStorage::saveDaysIndex(DaysIndex_);
+    }
+    void removeCategoryTemplateIndex(int categoryId) {
+        for (auto it = CategoryTemplateIndexes_.begin();
+             it != CategoryTemplateIndexes_.end(); it++) {
+
+            if (it->getCategoryID() == categoryId) {
+                CategoryTemplateIndexes_.erase(it);
+                break;
+            }
+             }
+        clsFileSystemManager::deleteF(
+            Tidx_dir() / (to_string(categoryId) + ".txt")
+        );
+        rebuildCategoriesIndex();
+    }
+    clsCategoriesIndex& getCategoriesIndex() {
+        return CategoriesIndex_;
+    }
+    clsDaysIndex& getDaysIndex() {
+        return DaysIndex_;
+    }
+    clsCategoryTemplateIndex* getCategoryTemplateIndex(int categoryId) {
+        for (clsCategoryTemplateIndex& index : CategoryTemplateIndexes_) {
+            if (index.getCategoryID() == categoryId) {
+                return &index;
+            }
+        }
+        return nullptr;
+    }
+    clsDayProblemsIndex* getDayProblemsIndex(string date) {
+        for (auto& entry : DayProblemsIndexes_) {
+            if (entry.first == date) {
+                return &entry.second;
+            }
+        }
+        return nullptr;
+    }
+    void loadIndexes(){
+        CategoryTemplateIndexes_.clear();
+        DayProblemsIndexes_.clear();
+        fs::path categoriesPath = Tidx_dir() / "Categories.txt";
+        if (fs::exists(categoriesPath) && fs::file_size(categoriesPath) > 0) {
+            CategoriesIndex_ = clsIndexStorage::loadCategoriesIndex();
+        }
+        else {
+            CategoriesIndex_ = clsIndexBuilder::buildCategoriesIndex();
+            clsIndexStorage::saveCategoriesIndex(CategoriesIndex_);
+        }
+        fs::path daysPath = Didx_dir() / "Days.txt";
+        if (fs::exists(daysPath) && fs::file_size(daysPath) > 0) {
+            DaysIndex_ = clsIndexStorage::loadDaysIndex();
+        }
+        else {
+            DaysIndex_ = clsIndexBuilder::buildDaysIndex();
+            clsIndexStorage::saveDaysIndex(DaysIndex_);
+        }
+        clsCategories categories = clsCategoriesStorage::loadCategories();
+        for (clsCategory C : categories.getCategories()) {
+            fs::path indexPath = Tidx_dir() / (to_string(C.getId()) + ".txt");
+            clsCategoryTemplateIndex index(C.getId());
+            if (fs::exists(indexPath) && fs::file_size(indexPath) > 0) {
+                index = clsIndexStorage::loadCategoryTemplateIndex(C.getId());
+            }
+            else {
+                index = clsIndexBuilder::buildCategoryTemplateIndex(C);
+                clsIndexStorage::saveCategoryTemplateIndex(index);
+            }
+            CategoryTemplateIndexes_.push_back(index);
+        }
+        for (string date : DaysIndex_.getDates()) {
+            fs::path indexPath = Didx_dir() / (date + ".txt");
+            clsDayProblemsIndex index;
+            if (fs::exists(indexPath) && fs::file_size(indexPath) > 0) {
+                index = clsIndexStorage::loadDayProblemsIndex(date);
+            }
+            else {
+                index = clsIndexBuilder::buildDayProblemsIndex(date);
+                clsIndexStorage::saveDayProblemsIndex(date, index);
+            }
+            DayProblemsIndexes_.push_back({date, index});
+        }
+    }
+    void addDay(string date) {
+        rebuildDaysIndex();
+        rebuildDayProblemsIndex(date);
+    }
+    void addCategory(int categoryId) {
+        rebuildCategoriesIndex();
+        rebuildCategoryTemplateIndex(categoryId);
+    }
+};
+clsIndexManager IndexManager;
 int main() {
     init();
-
+    IndexManager.loadIndexes();
     return 0;
 }
