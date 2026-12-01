@@ -1227,6 +1227,13 @@ private:
     clsDaysIndex DaysIndex_;
     vector<pair<string, clsDayProblemsIndex>> DayProblemsIndexes_;
 public:
+    bool renameCategory(clsCategories& categories, int id, string newName) {
+        if (!clsCategoriesStorage::renameCategory(categories, id, newName)) {
+            return false;
+        }
+        rebuildCategoriesIndex();
+        return true;
+    }
     void rebuildCategoriesIndex() {
         CategoriesIndex_ = clsIndexBuilder::buildCategoriesIndex();
         clsIndexStorage::saveCategoriesIndex(CategoriesIndex_);
