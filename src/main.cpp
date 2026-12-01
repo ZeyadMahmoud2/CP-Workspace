@@ -1454,7 +1454,7 @@ public:
     }
 };
 
-// template search engine ---------------------------
+// template manager search engine -----------------------------------------------------------------
 class clsTemplateSearchEngine {
 private:
     clsCategoryTemplateIndex& Index_;
@@ -1495,7 +1495,7 @@ public:
         return results;
     }
 };
-// globle managers
+// globle managers------------------------------------------------------------------
 clsIndexManager IndexManager;
 
 int main() {
