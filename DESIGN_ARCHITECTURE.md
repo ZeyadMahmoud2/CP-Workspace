@@ -755,6 +755,41 @@ Only matching Templates are included in the group.
 The Day date and Problem ID together identify the original Problem.
 
 Search Engines return result data. The corresponding application pages are responsible for displaying the results, retrieving full original records when required, and handling navigation.
+### 8.6. Template Manager Pages
+
+The Template Manager interface is implemented through page functions.
+Each function is responsible for displaying a specific page and handling
+the user's interactions.
+
+| Function | Responsibility |
+|---|---|
+| `templateManagerPage` | Display Categories and provide access to Category management and Global Search |
+| `addCategoryPage` | Create a new Category |
+| `editCategoriesPage` | Rename or delete an existing Category |
+| `categoryPage` | Display Templates inside a Category and provide access to its operations |
+| `addTemplatePage` | Create a new Template or import an existing file |
+| `editTemplatePage` | Rename, remove, or edit a Template |
+| `displayTemplatePage` | Display the saved Template filename and content |
+| `categorySearchPage` | Search Template filenames inside one Category |
+| `templateSearchPage` | Search Category names and Template filenames globally |
+
+**Search Integration**
+
+- `categorySearchPage` uses `clsTemplateSearchEngine`.
+- `templateSearchPage` uses `clsCategoriesSearchEngine`.
+- Both pages use the indexes managed by `clsIndexManager`.
+- Search result pages retrieve original Template records when required.
+- Search Engines return result data; page functions handle display and navigation.
+
+**Navigation Behavior**
+
+- Opening a Category from Global Search displays the normal Category Page.
+- Opening a Template from Search displays the normal Display Template Page.
+- Returning from Display Template opens the normal Category Page.
+- Returning from an opened Category or Template does not restore the previous Search Results page.
+
+The page functions use their return values to propagate a request
+to return to the application's Main Menu.
 
 ---
 

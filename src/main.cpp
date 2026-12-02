@@ -1549,7 +1549,7 @@ public:
 // globle managers------------------------------------------------------------------
 clsIndexManager IndexManager;
 
-// template manger -------------------
+// template pages -------------------
 
 bool displayTemplatePage(string categoryName, clsTemplate T);
 bool categoryPage(clsCategories& categories, int categoryId);
@@ -1760,20 +1760,27 @@ void addTemplatePage(clsCategories& categories, int categoryId) {
             }
         }
         else if (choice == 2) {
-            string sourcePath, name, extension;
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "\nEnter Original File Path: ";
-            getline(cin, sourcePath);
-            cout << "Enter File Name: ";
-            getline(cin, name);
-            cout << "Enter File Extension: ";
-            getline(cin, extension);
-            clsTemplate T(name, extension);
-            if (IndexManager.importTemplate(*category, fs::path(sourcePath), T)) {
-                cout << "\nTemplate imported successfully.\n";
-            }
-            else {
-                cout << "\nA Template with this name already exists.\n";
+            while (true) {
+                string sourcePath, name, extension;
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                cout << "\nEnter Original File Path: ";
+                getline(cin, sourcePath);
+                cout << "Enter File Name: ";
+                getline(cin, name);
+                cout << "Enter File Extension: ";
+                getline(cin, extension);
+                if (!fs::exists(sourcePath) || !fs::is_regular_file(sourcePath)) {
+                    cout << "\nInvalid File Path. Please try again.\n";
+                    continue;
+                }
+                clsTemplate T(name, extension);
+                if (IndexManager.importTemplate(*category, fs::path(sourcePath), T)) {
+                    cout << "\nTemplate imported successfully.\n";
+                }
+                else {
+                    cout << "\nA Template with this name already exists.\n";
+                }
+                break;
             }
         }
     }
