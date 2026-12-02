@@ -2093,6 +2093,84 @@ void addProblemPage(clsDay& day, clsNeedToUpsolve& upsolve) {
     IndexManager.addProblem(day, link, state, time, topic, notes);
     cout << "\nProblem added successfully.\n";
 }
+void editProblemPage(clsDay& day, clsNeedToUpsolve& upsolve) {
+    while (true) {
+        vector<clsProblem> problems = day.getProblems();
+        if (problems.empty()) {
+            cout << "\nNo Problems available.\n";
+            return;
+        }
+        cout << "================================\n";
+        cout << "          EDIT PROBLEM\n";
+        cout << "================================\n\n";
+        for (int i = 0; i < (int)(problems.size()); i++) {
+            cout << i + 1 << ". " << problems[i].getLink()<< " (" << problems[i].getState() << ")\n";
+        }
+        cout << "\nChoose a Problem: ";
+        int problemChoice;
+        cin >> problemChoice;
+        if (problemChoice < 1 ||
+            problemChoice > (int)(problems.size())) {
+            continue;
+        }
+        int problemId = problems[problemChoice - 1].getId();
+        clsProblem* P = day.getProblem(problemId);
+        while (true) {
+            cout << "\n================================\n";
+            cout << "          EDIT PROBLEM\n";
+            cout << "================================\n\n";
+            cout << "1. Remove\n";
+            cout << "2. Edit Problem Time\n";
+            cout << "3. Edit Problem Topic\n";
+            cout << "4. Edit Problem Notes\n";
+            cout << "5. Return to Previous Page\n\n";
+            cout << "Choose an option: ";
+            int choice;
+            cin >> choice;
+            if (choice == 5) return;
+            if (choice == 1) {
+                if (IndexManager.removeProblem(day, upsolve, problemId)) {
+                    cout << "\nProblem removed successfully.\n";
+                }
+                break;
+            }else if (choice == 2) {
+                if (P->getState() == "Upsolve") {
+                    cout << "\nUpsolve Problems do not have Time.\n";
+                    continue;
+                }
+                int time;
+                cout << "\nEnter New Time (minutes): ";
+                cin >> time;
+                IndexManager.editProblemTime(day, problemId, time);
+                cout << "\nProblem Time updated successfully.\n";
+            }
+            else if (choice == 3) {
+                if (P->getState() == "Upsolve") {
+                    cout << "\nUpsolve Problems do not have Topic.\n";
+                    continue;
+                }
+                string topic;
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                cout << "\nEnter New Topic: ";
+                getline(cin, topic);
+                IndexManager.editProblemTopic(day, problemId, topic);
+                cout << "\nProblem Topic updated successfully.\n";
+            }
+            else if (choice == 4) {
+                if (P->getState() == "Upsolve") {
+                    cout << "\nUpsolve Problems do not have Notes.\n";
+                    continue;
+                }
+                string notes;
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                cout << "\nEnter New Notes: ";
+                getline(cin, notes);
+                IndexManager.editProblemNotes(day, problemId, notes);
+                cout << "\nProblem Notes updated successfully.\n";
+            }
+        }
+    }
+}
 
 int main() {
     init();
