@@ -1550,8 +1550,89 @@ public:
 clsIndexManager IndexManager;
 
 // template manger -------------------
-void templateSearchPage();
+
 bool displayTemplatePage(string categoryName, clsTemplate T);
+bool categoryPage(clsCategories& categories, int categoryId);
+bool templateSearchPage(clsCategories& categories) {
+    clsCategoriesSearchEngine engine(IndexManager);
+    while (true) {
+        cout << "================================\n";
+        cout << "          GLOBAL SEARCH\n";
+        cout << "================================\n\n";
+        string query;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter Search Query: ";
+        getline(cin, query);
+        vector<clsCategorySearchGroup> results = engine.search(query);
+        cout << "\n================================\n";
+        cout << "          SEARCH RESULTS\n";
+        cout << "================================\n\n";
+        for (int i = 0; i < (int)(results.size()); i++) {
+            clsCategory* category =categories.getCategory(results[i].CategoryID);
+            cout << i + 1 << ". " << category->getName() << '\n';
+            clsCategoryTemplateIndex* index =
+                IndexManager.getCategoryTemplateIndex(results[i].CategoryID);
+            for (int j = 0; j < (int)(results[i].Templates.size()); j++) {
+                clsTemplate* T = index->getTemplate(
+                    results[i].Templates[j].TemplateIndex
+                );
+                cout << "   " << i + 1 << "." << j + 1<< " " << T->getFullName() << '\n';
+            }
+            cout << '\n';
+        }
+        int searchAgain = (int)(results.size()) + 1;
+        int returnPrevious = (int)(results.size()) + 2;
+        cout << searchAgain << ". Search Again\n";
+        cout << returnPrevious << ". Return to Previous\n\n";
+        cout << "Choose an option: ";
+
+        string choice;
+        cin >> choice;
+
+        if (choice == to_string(searchAgain)) continue;
+        if (choice == to_string(returnPrevious)) return false;
+
+        size_t dot = choice.find('.');
+
+        int categoryChoice = stoi(choice.substr(0, dot));
+
+        if (categoryChoice < 1 ||
+            categoryChoice > (int)(results.size())) {
+            continue;
+        }
+
+        clsCategorySearchGroup group = results[categoryChoice - 1];
+
+        clsCategory* category = categories.getCategory(group.CategoryID);
+
+        if (dot == string::npos) {
+            if (categoryPage(categories, group.CategoryID))
+                return true;
+
+            return false;
+        }
+
+        int templateChoice = stoi(choice.substr(dot + 1));
+
+        if (templateChoice < 1 ||
+            templateChoice > (int)(group.Templates.size())) {
+            continue;
+        }
+
+        clsCategoryTemplateIndex* index =
+            IndexManager.getCategoryTemplateIndex(group.CategoryID);
+
+        clsTemplate* T = index->getTemplate(
+            group.Templates[templateChoice - 1].TemplateIndex
+        );
+        if (displayTemplatePage(category->getName(), *T))
+            return true;
+        if (categoryPage(categories, group.CategoryID))
+            return true;
+
+        return false;
+    }
+}
 void addCategoryPage(clsCategories& categories) {
     cout << "================================\n";
     cout << "          ADD CATEGORY\n";
