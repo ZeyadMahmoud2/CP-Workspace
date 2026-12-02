@@ -77,7 +77,7 @@ public:
     static void deleteF(const fs::path& path) { fs::remove(path); }
     static void deleteD(const fs::path& path) { fs::remove_all(path); }
 };
-
+//--------------------------------------------------------------------------------------------------
 // Init Workspace--------------------------------------------------------------------------------------
 void init() {
     PWSTR rawPath = nullptr;
@@ -95,6 +95,8 @@ void init() {
     clsFileSystemManager::creatF(categories_data());
     clsFileSystemManager::creatF(Didx_dir() / "Days.txt");
 }
+//---------------------------------------------------------------------------------------------------
+
 // Data Modles ----------------------------------------------------------------------------------------
 
 // Class Problem -------------------------------------------------------------------------------------
@@ -133,8 +135,9 @@ public:
     void setTopic(string t) { Topic_ = t; }
     void setNotes(string n) { notes_ = n; }
 };
+//-------------------------------------------------------------------------------------------------
 
-// Classes Day--------------------------------------------------------------------------------------
+// Classes Day---------------------------------------------------------------------------------------
 class clsDay {
 private:
     string Date_;
@@ -274,6 +277,7 @@ public:
         return clsDay(date, nextId, problems);
     }
 };
+//-----------------------------------------------------------------------------------------------------
 
 // Classes needtoupsole------------------------------------------------------------------------------------------
 class clsUpsolveReference {
@@ -1949,8 +1953,58 @@ void templateManagerPage() {
         }
     }
 }
+//-------------------------------------
 
-
+// daily tracker pages -------------------------------
+bool dailyTrackerPage();
+bool dayPage(string date);
+void needToUpsolvePage();
+bool daysSearchPage();
+bool daySearchPage(string date);
+void addProblemPage(clsDay& day, clsNeedToUpsolve& upsolve);
+void editProblemPage(clsDay& day, clsNeedToUpsolve& upsolve);
+bool dailyTrackerPage() {
+    while (true) {
+        cout << "================================\n";
+        cout << "          DAILY TRACKER\n";
+        cout << "================================\n\n";
+        cout << "1. Search\n";
+        cout << "2. Start Day\n";
+        cout << "3. Need to Upsolve\n";
+        cout << "4. Return to Main Menu\n\n";
+        cout << "--------------------------------\n";
+        cout << "             DAYS\n";
+        cout << "--------------------------------\n\n";
+        vector<string> dates = IndexManager.getDaysIndex().getDates();
+        for (int i = 0; i < (int)(dates.size()); i++) {
+            cout << i + 5 << ". " << dates[i] << '\n';
+        }
+        cout << "\n--------------------------------\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) {
+            if (daysSearchPage())
+                return true;
+        }
+        else if (choice == 2) {
+            if (IndexManager.startDay()) {
+                cout << "\nDay added successfully.\n";
+            }
+            else {
+                cout << "\nToday's Day already exists.\n";
+            }
+        }
+        else if (choice == 3) {
+            needToUpsolvePage();}
+        else if (choice == 4) {
+            return true;}
+        else if (choice >= 5 && choice - 5 < (int)(dates.size())) {
+            if (dayPage(dates[choice - 5]))
+                return true;
+        }
+    }
+}
 
 
 
