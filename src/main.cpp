@@ -2171,7 +2171,42 @@ void editProblemPage(clsDay& day, clsNeedToUpsolve& upsolve) {
         }
     }
 }
-
+void needToUpsolvePage() {
+    clsNeedToUpsolve upsolve =
+        clsNeedToUpsolveStorage::loadNeedToUpsolve();
+    while (true) {
+        vector<clsUpsolveReference> problems = upsolve.getProblems();
+        sort(problems.begin(), problems.end(),
+             [](clsUpsolveReference a, clsUpsolveReference b) {
+                 string dateA = a.getDate().substr(6, 4) +a.getDate().substr(3, 2) +a.getDate().substr(0, 2);
+                 string dateB = b.getDate().substr(6, 4) +b.getDate().substr(3, 2) +b.getDate().substr(0, 2);
+                 if (dateA != dateB) return dateA > dateB;
+                 return a.getProblemId() > b.getProblemId();});
+        cout << "================================\n";
+        cout << "          NEED TO UPSOLVE\n";
+        cout << "================================\n\n";
+        cout << "1. Return to Main Menu\n\n";
+        cout << "--------------------------------\n";
+        cout << "Total Problems: " << problems.size() << "\n";
+        cout << "--------------------------------\n\n";
+        for (int i = 0; i < (int)(problems.size()); i++) {
+            clsDay day = clsDayStorage::loadDay(problems[i].getDate());
+            clsProblem* P = day.getProblem(problems[i].getProblemId());
+            cout << i + 2 << ". " << P->getLink() << '\n';
+            cout << "   Date: " << problems[i].getDate() << "\n\n";
+        }
+        cout << "--------------------------------\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) return;
+        if (choice >= 2 && choice - 2 < (int)(problems.size())) {
+            clsUpsolveReference selected = problems[choice - 2];
+            IndexManager.removeFromNeedToUpsolve(upsolve,selected.getDate(),selected.getProblemId());
+            cout << "\nProblem removed from Need to Upsolve.\n";
+        }
+    }
+}
 int main() {
     init();
     IndexManager.loadIndexes();
