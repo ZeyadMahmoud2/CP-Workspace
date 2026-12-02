@@ -1953,13 +1953,13 @@ void templateManagerPage() {
         }
     }
 }
-//-------------------------------------
+//-----------------------------------------------------------------------------------------
 
-// daily tracker pages -------------------------------
+// daily tracker pages -------------------------------------------------------------------------------------
 bool dailyTrackerPage();
 bool dayPage(string date);
 void needToUpsolvePage();
-bool daysSearchPage();
+void daysSearchPage();
 bool daySearchPage(string date);
 void addProblemPage(clsDay& day, clsNeedToUpsolve& upsolve);
 void editProblemPage(clsDay& day, clsNeedToUpsolve& upsolve);
@@ -2005,8 +2005,94 @@ bool dailyTrackerPage() {
         }
     }
 }
-
-
+bool dayPage(string date) {
+    while (true) {
+        clsDay day = clsDayStorage::loadDay(date);
+        cout << "================================\n";
+        cout << "          DAILY TRACKER\n";
+        cout << "================================\n\n";
+        cout << "             " << day.getDate() << "\n\n";
+        cout << "Total Minutes: " << day.getTotalMinutes() << '\n';
+        cout << "--------------------------------\n";
+        cout << "1. Search\n";
+        cout << "2. Add Problem\n";
+        cout << "3. Edit Problem\n";
+        cout << "4. Return to Previous Page\n";
+        cout << "5. Return to Main Menu\n\n";
+        cout << "--------------------------------\n";
+        cout << "             PROBLEMS\n";
+        cout << "--------------------------------\n\n";
+        vector<clsProblem> problems = day.getProblems();
+        if (problems.empty()) {
+            cout << "No Problems recorded for this day.\n\n";
+        }
+        for (clsProblem P : problems) {
+            cout << "Problem " << P.getId() << "\n\n";
+            cout << "Problem Link: " << P.getLink() << "\n\n";
+            cout << "State: " << P.getState() << "\n\n";
+            if (P.getState() != "Upsolve") {
+                cout << "Time (minutes): " << P.getTime() << "\n\n";
+                cout << "Topic: " << P.getTopic() << "\n\n";
+                cout << "Notes: " << P.getNotes() << "\n\n";
+            }
+            cout << "--------------------------------\n\n";
+        }
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) {
+            daySearchPage(date);
+        }
+        else if (choice == 2) {
+            clsNeedToUpsolve upsolve =clsNeedToUpsolveStorage::loadNeedToUpsolve();
+            addProblemPage(day, upsolve);
+        }
+        else if (choice == 3) {
+            clsNeedToUpsolve upsolve =clsNeedToUpsolveStorage::loadNeedToUpsolve();
+            editProblemPage(day, upsolve);
+        }
+        else if (choice == 4) {return false;}
+        else if (choice == 5) {
+            return true;
+        }
+    }
+}
+void addProblemPage(clsDay& day, clsNeedToUpsolve& upsolve) {
+    cout << "================================\n";
+    cout << "          ADD PROBLEM\n";
+    cout << "================================\n\n";
+    string link;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "Enter Problem Link: ";
+    getline(cin, link);
+    cout << "\nChoose Problem State:\n\n";
+    cout << "1. Accepted\n";
+    cout << "2. Hint\n";
+    cout << "3. Upsolve\n\n";
+    cout << "Choose an option: ";
+    int state;
+    cin >> state;
+    while (state < 1 || state > 3) {
+        cout << "\nInvalid choice. Choose again: ";
+        cin >> state;
+    }
+    if (state == 3) {
+        IndexManager.addUpsolveProblem(day, upsolve, link);
+        cout << "\nUpsolve Problem added successfully.\n";
+        return;
+    }
+    int time;
+    string topic, notes;
+    cout << "\nEnter Time (minutes): ";
+    cin >> time;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "Enter Topic (# if not specified): ";
+    getline(cin, topic);
+    cout << "Enter Notes (# if not specified): ";
+    getline(cin, notes);
+    IndexManager.addProblem(day, link, state, time, topic, notes);
+    cout << "\nProblem added successfully.\n";
+}
 
 int main() {
     init();
