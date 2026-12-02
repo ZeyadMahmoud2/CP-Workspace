@@ -1585,24 +1585,16 @@ bool templateSearchPage(clsCategories& categories) {
         cout << searchAgain << ". Search Again\n";
         cout << returnPrevious << ". Return to Previous\n\n";
         cout << "Choose an option: ";
-
         string choice;
         cin >> choice;
-
         if (choice == to_string(searchAgain)) continue;
         if (choice == to_string(returnPrevious)) return false;
-
         size_t dot = choice.find('.');
-
         int categoryChoice = stoi(choice.substr(0, dot));
-
-        if (categoryChoice < 1 ||
-            categoryChoice > (int)(results.size())) {
+        if (categoryChoice < 1 ||categoryChoice > (int)(results.size())) {
             continue;
         }
-
         clsCategorySearchGroup group = results[categoryChoice - 1];
-
         clsCategory* category = categories.getCategory(group.CategoryID);
 
         if (dot == string::npos) {
@@ -1611,17 +1603,12 @@ bool templateSearchPage(clsCategories& categories) {
 
             return false;
         }
-
         int templateChoice = stoi(choice.substr(dot + 1));
-
         if (templateChoice < 1 ||
             templateChoice > (int)(group.Templates.size())) {
             continue;
         }
-
-        clsCategoryTemplateIndex* index =
-            IndexManager.getCategoryTemplateIndex(group.CategoryID);
-
+        clsCategoryTemplateIndex* index =IndexManager.getCategoryTemplateIndex(group.CategoryID);
         clsTemplate* T = index->getTemplate(
             group.Templates[templateChoice - 1].TemplateIndex
         );
@@ -1629,7 +1616,6 @@ bool templateSearchPage(clsCategories& categories) {
             return true;
         if (categoryPage(categories, group.CategoryID))
             return true;
-
         return false;
     }
 }
@@ -1938,7 +1924,8 @@ void templateManagerPage() {
         int choice;
         cin >> choice;
         if (choice == 1) {
-            templateSearchPage();
+            if (templateSearchPage(categories))
+                return;
         }
         else if (choice == 2) {
             addCategoryPage(categories);
