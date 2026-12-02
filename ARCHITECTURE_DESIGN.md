@@ -790,7 +790,46 @@ the user's interactions.
 
 The page functions use their return values to propagate a request
 to return to the application's Main Menu.
+### 8.7. Daily Tracker Pages
 
+The Daily Tracker interface is implemented through page functions.
+Each function is responsible for displaying a specific page and handling
+the user's interactions.
+
+| Function | Responsibility |
+|---|---|
+| `dailyTrackerPage` | Display recorded Days and provide access to Daily Tracker operations |
+| `dayPage` | Display a Day's Problems and Total Minutes |
+| `addProblemPage` | Add Accepted, Hint, or Upsolve Problems |
+| `editProblemPage` | Remove Problems or edit their Time, Topic, and Notes |
+| `needToUpsolvePage` | Display and manage pending Upsolve Problems |
+| `daySearchPage` | Search Topic and Notes inside one Day |
+| `daysSearchPage` | Search across all recorded Days and group matching Problems by Day |
+
+**Search Integration**
+
+- `daySearchPage` uses `clsDaySearchEngine`.
+- `daysSearchPage` uses `clsDaysSearchEngine`.
+- Both pages use the indexes managed by `clsIndexManager`.
+- Search result pages load the original Day records when full Problem details are required.
+- Search Engines return result data; page functions handle display and navigation.
+
+**Problem Management**
+
+- Accepted and Hint Problems store Link, State, Time, Topic, and Notes.
+- Upsolve Problems store Link and State only.
+- Adding an Upsolve Problem also adds its reference to the Need to Upsolve list.
+- Removing a Problem from Need to Upsolve does not delete it from its original Day.
+- Removing a Problem from its Day also removes its Need to Upsolve membership if present.
+- Editing Topic or Notes rebuilds the corresponding Day index.
+- Editing Time updates the original Day data only.
+
+**Navigation Behavior**
+
+- Opening a Day from Global Search displays the normal Day Page.
+- Returning from the opened Day goes to the Daily Tracker Main Page, not the Search Results page.
+- Local Day Search returns to the current Day Page.
+- The Need to Upsolve page returns to the Daily Tracker Main Page.
 ---
 
 ## 9. Source Code Organization

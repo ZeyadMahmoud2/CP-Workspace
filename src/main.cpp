@@ -1959,8 +1959,8 @@ void templateManagerPage() {
 bool dailyTrackerPage();
 bool dayPage(string date);
 void needToUpsolvePage();
-void daysSearchPage();
-bool daySearchPage(string date);
+void daySearchPage(string date);
+bool daysSearchPage();
 void addProblemPage(clsDay& day, clsNeedToUpsolve& upsolve);
 void editProblemPage(clsDay& day, clsNeedToUpsolve& upsolve);
 bool dailyTrackerPage() {
@@ -2204,6 +2204,92 @@ void needToUpsolvePage() {
             clsUpsolveReference selected = problems[choice - 2];
             IndexManager.removeFromNeedToUpsolve(upsolve,selected.getDate(),selected.getProblemId());
             cout << "\nProblem removed from Need to Upsolve.\n";
+        }
+    }
+}
+void daySearchPage(string date) {
+    clsDayProblemsIndex* index =IndexManager.getDayProblemsIndex(date);
+    if (index == nullptr) return;
+    clsDaySearchEngine engine(*index);
+    while (true) {
+        cout << "================================\n";
+        cout << "           DAY SEARCH\n";
+        cout << "================================\n\n";
+        string query;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter Search Query: ";
+        getline(cin, query);
+        vector<clsProblemMatch> matches = engine.search(query);
+        clsDay day = clsDayStorage::loadDay(date);
+        cout << "\n================================\n";
+        cout << "          SEARCH RESULTS\n";
+        cout << "================================\n\n";
+        if (matches.empty()) {cout << "No matching Problems found.\n\n";}
+        for (int i = 0; i < (int)(matches.size()); i++) {
+            clsProblem* P = day.getProblem(matches[i].ProblemID);
+            cout << "Problem " << i + 1 << "\n\n";
+            cout << "Problem Link: " << P->getLink() << "\n\n";
+            cout << "State: " << P->getState() << "\n\n";
+            cout << "Time (minutes): " << P->getTime() << "\n\n";
+            cout << "Topic: " << P->getTopic() << "\n\n";
+            cout << "Notes: " << P->getNotes() << "\n\n";
+            cout << "--------------------------------\n\n";
+        }
+        cout << "1. Search Again\n";
+        cout << "2. Return to Previous\n\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) continue;
+        if (choice == 2) return;
+    }
+}
+bool daysSearchPage() {
+    clsDaysSearchEngine engine(IndexManager);
+    while (true) {
+        cout << "================================\n";
+        cout << "          GLOBAL SEARCH\n";
+        cout << "================================\n\n";
+        string query;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter Search Query: ";
+        getline(cin, query);
+        vector<clsDaySearchGroup> results = engine.search(query);
+        cout << "\n================================\n";
+        cout << "          SEARCH RESULTS\n";
+        cout << "================================\n\n";
+        if (results.empty()) {
+            cout << "No matching Problems found.\n\n";
+        }
+        for (int i = 0; i < (int)(results.size()); i++) {
+            cout << i + 1 << ". " << results[i].Date << "\n\n";
+            clsDay day = clsDayStorage::loadDay(results[i].Date);
+            for (clsProblemMatch match : results[i].Problems) {
+                clsProblem* P = day.getProblem(match.ProblemID);
+                cout << "Problem " << P->getId() << "\n\n";
+                cout << "Problem Link: " << P->getLink() << "\n\n";
+                cout << "State: " << P->getState() << "\n\n";
+                if (P->getState() != "Upsolve") {
+                    cout << "Time (minutes): " << P->getTime() << "\n\n";
+                    cout << "Topic: " << P->getTopic() << "\n\n";
+                    cout << "Notes: " << P->getNotes() << "\n\n";
+                }
+                cout << "--------------------------------\n\n";
+            }
+        }
+        int searchAgain = (int)(results.size()) + 1;
+        int returnPrevious = (int)(results.size()) + 2;
+        cout << searchAgain << ". Search Again\n";
+        cout << returnPrevious << ". Return to Previous\n\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == searchAgain) continue;
+        if (choice == returnPrevious) return false;
+        if (choice >= 1 && choice <= (int)(results.size())) {
+            if (dayPage(results[choice - 1].Date))
+                return true;
+            return false;
         }
     }
 }
