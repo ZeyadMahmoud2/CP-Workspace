@@ -1551,6 +1551,7 @@ clsIndexManager IndexManager;
 
 // template manger -------------------
 void templateSearchPage();
+bool displayTemplatePage(string categoryName, clsTemplate T);
 void addCategoryPage(clsCategories& categories) {
     cout << "================================\n";
     cout << "          ADD CATEGORY\n";
@@ -1616,7 +1617,48 @@ void editCategoriesPage(clsCategories& categories) {
         else {if (IndexManager.deleteCategory(categories, categoryId)) {cout << "\nCategory deleted successfully.\n";}}
     }
 }
-void categorySearchPage(int categoryId);
+bool categorySearchPage(int categoryId, string categoryName) {
+    clsCategoryTemplateIndex* index =IndexManager.getCategoryTemplateIndex(categoryId);
+    if (index == nullptr) return false;
+    clsTemplateSearchEngine engine(*index);
+    while (true) {
+        cout << "================================\n";
+        cout << "          CATEGORY SEARCH\n";
+        cout << "================================\n\n";
+        string query;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Enter Search Query: ";
+        getline(cin, query);
+        vector<clsTemplateMatch> matches = engine.search(query);
+        cout << "\n================================\n";
+        cout << "          SEARCH RESULTS\n";
+        cout << "================================\n\n";
+        if (matches.empty()) {
+            cout << "No matching templates found.\n\n";
+        }
+        for (int i = 0; i < (int)(matches.size()); i++) {
+            clsTemplate* T = index->getTemplate(matches[i].TemplateIndex);
+            cout << i + 1 << ". " << T->getFullName() << '\n';
+        }
+        int searchAgain = (int)(matches.size()) + 1;
+        int returnPrevious = (int)(matches.size()) + 2;
+
+        cout << "\n" << searchAgain << ". Search Again\n";
+        cout << returnPrevious << ". Return to Previous\n\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == searchAgain) continue;
+        if (choice == returnPrevious) return false;
+        if (choice < 1 || choice > (int)(matches.size())) {
+            continue;
+        }
+        clsTemplate* T =index->getTemplate(matches[choice - 1].TemplateIndex);
+        if (displayTemplatePage(categoryName, *T))
+            return true;
+        return false;
+    }
+}
 void addTemplatePage(clsCategories& categories, int categoryId) {
     clsCategory* category = categories.getCategory(categoryId);
     if (category == nullptr) return;
@@ -1752,10 +1794,10 @@ bool displayTemplatePage(string categoryName, clsTemplate T) {
         if (choice == 2) return true;
     }
 }
-void categoryPage(clsCategories& categories, int categoryId) {
+bool categoryPage(clsCategories& categories, int categoryId) {
     while (true) {
         clsCategory* category = categories.getCategory(categoryId);
-        if (category == nullptr) return;
+        if (category == nullptr) return false ;
         cout << "================================\n";
         cout << "          " << category->getName() << '\n';
         cout << "================================\n\n";
@@ -1775,7 +1817,8 @@ void categoryPage(clsCategories& categories, int categoryId) {
         int choice;
         cin >> choice;
         if (choice == 1) {
-            categorySearchPage(categoryId);
+            if (categorySearchPage(categoryId, category->getName()))
+                return true;
         }
         else if (choice == 2) {
             addTemplatePage(categories, categoryId);
@@ -1784,10 +1827,11 @@ void categoryPage(clsCategories& categories, int categoryId) {
             editTemplatePage(categories, categoryId);
         }
         else if (choice == 4) {
-            return;
+            return true ;
         }
         else if (choice >= 5 &&choice - 5 < (int)(templates.size())) {
-            displayTemplatePage(category->getName(),templates[choice - 5]);
+            if (displayTemplatePage(category->getName(), templates[choice - 5]))
+                return true;
         }
     }
 }
@@ -1825,7 +1869,8 @@ void templateManagerPage() {
             return;
         }
         else if (choice >= 5 && choice - 5 < (int)(list.size())) {
-            categoryPage(categories, list[choice - 5].getId());
+            if (categoryPage(categories, list[choice - 5].getId()))
+                return;
         }
     }
 }
