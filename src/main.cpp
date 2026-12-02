@@ -1617,9 +1617,141 @@ void editCategoriesPage(clsCategories& categories) {
     }
 }
 void categorySearchPage(int categoryId);
-void addTemplatePage(clsCategories& categories, int categoryId);
-void editTemplatePage(clsCategories& categories, int categoryId);
-void displayTemplatePage(string categoryName, clsTemplate T);
+void addTemplatePage(clsCategories& categories, int categoryId) {
+    clsCategory* category = categories.getCategory(categoryId);
+    if (category == nullptr) return;
+    while (true) {
+        cout << "================================\n";
+        cout << "          ADD TEMPLATE\n";
+        cout << "================================\n\n";
+        cout << "1. New\n";
+        cout << "2. Add File\n";
+        cout << "3. Return to Previous\n\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 3) {
+            return;
+        }
+        if (choice == 1) {
+            string fileName;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "\nEnter File Name: ";
+            getline(cin, fileName);
+            fs::path path(fileName);
+            clsTemplate T(path.stem().string(),path.extension().string());
+            cout << "\nEnter Template Content:\n";
+            cout << "Type 00 on a separate line to finish.\n\n";
+            string content = readMultiLineContent();
+            if (IndexManager.addTemplate(*category, T, content)) {
+                cout << "\nTemplate created successfully.\n";
+            }
+            else {
+                cout << "\nA Template with this name already exists.\n";
+            }
+        }
+        else if (choice == 2) {
+            string sourcePath, name, extension;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "\nEnter Original File Path: ";
+            getline(cin, sourcePath);
+            cout << "Enter File Name: ";
+            getline(cin, name);
+            cout << "Enter File Extension: ";
+            getline(cin, extension);
+            clsTemplate T(name, extension);
+            if (IndexManager.importTemplate(*category, fs::path(sourcePath), T)) {
+                cout << "\nTemplate imported successfully.\n";
+            }
+            else {
+                cout << "\nA Template with this name already exists.\n";
+            }
+        }
+    }
+}
+void editTemplatePage(clsCategories& categories, int categoryId) {
+    clsCategory* category = categories.getCategory(categoryId);
+    if (category == nullptr) return;
+    while (true) {
+        cout << "================================\n";
+        cout << "          EDIT TEMPLATE\n";
+        cout << "================================\n\n";
+        cout << "1. Rename Template\n";
+        cout << "2. Remove Template\n";
+        cout << "3. Edit\n";
+        cout << "4. Return to Previous\n\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 4) return;
+        if (choice < 1 || choice > 3) continue;
+        vector<clsTemplate> templates = category->getTemplates();
+        if (templates.empty()) {
+            cout << "\nNo Templates available.\n";
+            continue;
+        }
+        cout << "\n--------------------------------\n";
+        cout << "            TEMPLATES\n";
+        cout << "--------------------------------\n\n";
+        for (int i = 0; i < (int)(templates.size()); i++) {
+            cout << i + 1 << ". "<< templates[i].getFullName() << '\n';
+        }
+        cout << "\nChoose a Template: ";
+        int templateChoice;
+        cin >> templateChoice;
+        if (templateChoice < 1 ||
+            templateChoice > (int)(templates.size())) {
+            continue;
+        }
+        clsTemplate* T = category->getTemplate(templates[templateChoice - 1].getFullName());
+        if (choice == 1) {
+            string newName;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Enter New Template Name: ";
+            getline(cin, newName);
+            if (IndexManager.renameTemplate(*category, *T, newName)) {
+                cout << "\nTemplate renamed successfully.\n";
+            }
+            else {
+                cout << "\nA Template with this name already exists.\n";
+            }
+        }
+        else if (choice == 2) {
+            IndexManager.deleteTemplate(*category, *T);
+            cout << "\nTemplate deleted successfully.\n";}
+        else if (choice == 3) {
+            cout << "\n================================\n";
+            cout << "       CURRENT CONTENT\n";
+            cout << "================================\n\n";
+            cout << clsTemplateStorage::readTemplate(category->getName(), *T);
+            cout << "\n================================\n";
+            cout << "         NEW CONTENT\n";
+            cout << "================================\n\n";
+            cout << "Type 00 on a separate line to finish.\n\n";
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            string content = readMultiLineContent();
+            IndexManager.editTemplate(*category, *T, content);
+            cout << "\nTemplate updated successfully.\n";
+        }
+    }
+}
+bool displayTemplatePage(string categoryName, clsTemplate T) {
+    while (true) {
+        cout << "================================\n";
+        cout << "         DISPLAY TEMPLATE\n";
+        cout << "================================\n\n";
+        cout << "Template: " << T.getFullName() << "\n\n";
+        cout << clsTemplateStorage::readTemplate(categoryName, T);
+        cout << "\n\n--------------------------------\n";
+        cout << "1. Return to Previous Page\n";
+        cout << "2. Return to Main Menu\n\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) return false;
+        if (choice == 2) return true;
+    }
+}
 void categoryPage(clsCategories& categories, int categoryId) {
     while (true) {
         clsCategory* category = categories.getCategory(categoryId);
