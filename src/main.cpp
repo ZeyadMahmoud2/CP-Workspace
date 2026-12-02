@@ -38,6 +38,14 @@ string normalizeText(string text) {
     }
     return text;
 }
+string readMultiLineContent() {
+    string content, line;
+    while (getline(cin, line)) {
+        if (line == "00") {
+            break;
+        }
+        content += line + '\n';
+    }return content;}
 
 // useful structs -------------------------------------------------------------------------------
 
@@ -1541,8 +1549,162 @@ public:
 // globle managers------------------------------------------------------------------
 clsIndexManager IndexManager;
 
+// template manger -------------------
+void templateSearchPage();
+void addCategoryPage(clsCategories& categories) {
+    cout << "================================\n";
+    cout << "          ADD CATEGORY\n";
+    cout << "================================\n\n";
+    string name;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "Enter Category Name: ";
+    getline(cin, name);
+    int id = clsCategoriesStorage::addCategory(categories, name);
+    if (id == -1) {
+        cout << "\nCategory already exists.\n";
+        return;
+    }
+    IndexManager.addCategory(id);
+    cout << "\nCategory added successfully.\n";
+}
+void editCategoriesPage(clsCategories& categories) {
+    while (true) {
+        cout << "================================\n";
+        cout << "          EDIT CATEGORY\n";
+        cout << "================================\n\n";
+        cout << "1. Rename Category\n";
+        cout << "2. Delete Category\n";
+        cout << "3. Return to Previous\n\n";
+        vector<clsCategory> list = categories.getCategories();
+        cout << "--------------------------------\n";
+        cout << "          CATEGORIES\n";
+        cout << "--------------------------------\n\n";
+        for (int i = 0; i < (int)(list.size()); i++) {
+            cout << i + 4 << ". "<< list[i].getName() << '\n';
+        }
+        cout << "\n--------------------------------\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 3) {
+            return;
+        }
+        if (choice != 1 && choice != 2) {
+            continue;
+        }
+        if (list.empty()) {
+            cout << "\nNo categories available.\n";
+            continue;
+        }
+        cout << "Choose a Category: ";
+        int categoryChoice;
+        cin >> categoryChoice;
+        if (categoryChoice < 4 ||categoryChoice - 4 >= (int)(list.size())) {
+            continue;
+        }
+        int categoryId = list[categoryChoice - 4].getId();
+        if (choice == 1) {
+            string newName;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Enter New Category Name: ";
+            getline(cin, newName);
+            if (IndexManager.renameCategory(categories, categoryId, newName)) {
+                cout << "\nCategory renamed successfully.\n";
+            }else {
+                cout << "\nCategory name already exists.\n";}
+        }
+        else {if (IndexManager.deleteCategory(categories, categoryId)) {cout << "\nCategory deleted successfully.\n";}}
+    }
+}
+void categorySearchPage(int categoryId);
+void addTemplatePage(clsCategories& categories, int categoryId);
+void editTemplatePage(clsCategories& categories, int categoryId);
+void displayTemplatePage(string categoryName, clsTemplate T);
+void categoryPage(clsCategories& categories, int categoryId) {
+    while (true) {
+        clsCategory* category = categories.getCategory(categoryId);
+        if (category == nullptr) return;
+        cout << "================================\n";
+        cout << "          " << category->getName() << '\n';
+        cout << "================================\n\n";
+        cout << "1. Search\n";
+        cout << "2. Add Template\n";
+        cout << "3. Edit Template\n";
+        cout << "4. Return to Main Menu\n\n";
+        cout << "--------------------------------\n";
+        cout << "            TEMPLATES\n";
+        cout << "--------------------------------\n\n";
+        vector<clsTemplate> templates = category->getTemplates();
+        for (int i = 0; i < (int)(templates.size()); i++) {
+            cout << i + 5 << ". "<< templates[i].getFullName() << '\n';
+        }
+        cout << "\n--------------------------------\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) {
+            categorySearchPage(categoryId);
+        }
+        else if (choice == 2) {
+            addTemplatePage(categories, categoryId);
+        }
+        else if (choice == 3) {
+            editTemplatePage(categories, categoryId);
+        }
+        else if (choice == 4) {
+            return;
+        }
+        else if (choice >= 5 &&choice - 5 < (int)(templates.size())) {
+            displayTemplatePage(category->getName(),templates[choice - 5]);
+        }
+    }
+}
+void templateManagerPage() {
+    clsCategories categories =clsCategoriesStorage::loadCategories();
+    while (true) {
+        cout << "================================\n";
+        cout << "        TEMPLATE MANAGER\n";
+        cout << "================================\n\n";
+        cout << "1. Search\n";
+        cout << "2. Add Category\n";
+        cout << "3. Edit Category\n";
+        cout << "4. Return to Main Menu\n\n";
+        cout << "--------------------------------\n";
+        cout << "          CATEGORIES\n";
+        cout << "--------------------------------\n\n";
+        vector<clsCategory> list = categories.getCategories();
+        for (int i = 0; i < (int)(list.size()); i++) {
+            cout << i + 5 << ". " << list[i].getName() << '\n';
+        }
+        cout << "\n--------------------------------\n";
+        cout << "Choose an option: ";
+        int choice;
+        cin >> choice;
+        if (choice == 1) {
+            templateSearchPage();
+        }
+        else if (choice == 2) {
+            addCategoryPage(categories);
+        }
+        else if (choice == 3) {
+            editCategoriesPage(categories);
+        }
+        else if (choice == 4) {
+            return;
+        }
+        else if (choice >= 5 && choice - 5 < (int)(list.size())) {
+            categoryPage(categories, list[choice - 5].getId());
+        }
+    }
+}
+
+
+
+
+
 int main() {
     init();
     IndexManager.loadIndexes();
+
     return 0;
 }
