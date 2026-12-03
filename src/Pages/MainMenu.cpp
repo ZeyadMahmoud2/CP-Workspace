@@ -3,15 +3,21 @@
 void mainMenuPage() {
     while (true) {
         clearScreen();
-        cout << "================================\n";
-        cout << "          CP WORKSPACE\n";
-        cout << "================================\n\n";
-        cout << "1. Template Manager\n";
-        cout << "2. Daily Tracker\n";
-        cout << "3. Search\n";
-        cout << "4. Exit\n\n";
-        cout << "================================\n";
-        cout << "Choose an option: ";
+        cout << "+------------------------------------------------+\n";
+        cout << "|       Competitive Programming Workspace        |\n";
+        cout << "+------------------------------------------------+\n\n";
+
+        cout << "              +------------------+\n";
+        cout << "              |    MAIN MENU     |\n";
+        cout << "              +------------------+\n\n";
+
+        cout << "  [1]  Template Manager\n";
+        cout << "  [2]  Daily Tracker\n";
+        cout << "  [3]  Search\n";
+        cout << "  [4]  Exit\n\n";
+
+        cout << "--------------------------------------------------\n\n";
+        cout << "  Choose an option: > ";
         int choice;
         cin >> choice;
         if (choice == 1) {
