@@ -34,6 +34,30 @@ namespace {
         cout << "\n" << string(UI_WIDTH, '-') << "\n\n";
         cout << "  " << text << "> ";
     }
+    string trimInput(string text) {
+        size_t first = text.find_first_not_of(" \t\r\n");
+
+        if (first == string::npos) {
+            return "";
+        }
+
+        size_t last = text.find_last_not_of(" \t\r\n");
+
+        return text.substr(first, last - first + 1);
+    }
+
+    string cleanPathInput(string path) {
+        path = trimInput(path);
+
+        if (path.size() >= 2 &&
+            path.front() == '"' &&
+            path.back() == '"') {
+
+            path = path.substr(1, path.size() - 2);
+            }
+
+        return path;
+    }
 }
 // template pages -------------------
 
@@ -325,35 +349,45 @@ void addTemplatePage(clsCategories& categories, int categoryId) {
             }
         }
         else if (choice == 2) {
-            while (true) {
-                string sourcePath, name, extension;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            while (true) {
+                string sourcePath, newName;
 
                 cout << "\n  Enter original file path: ";
                 getline(cin, sourcePath);
 
-                cout << "  Enter file name: ";
-                getline(cin, name);
+                sourcePath = cleanPathInput(sourcePath);
 
-                cout << "  Enter file extension: ";
-                getline(cin, extension);
+                fs::path source(sourcePath);
+                error_code error;
 
-                if (!fs::exists(sourcePath) || !fs::is_regular_file(sourcePath)) {
+                if (!fs::is_regular_file(source, error) || error) {
                     cout << "\n  Invalid File Path. Please try again.\n";
                     continue;
                 }
 
-                clsTemplate T(name, extension);
+                cout << "  Enter new file name: ";
+                getline(cin, newName);
 
-                if (IndexManager.importTemplate(*category, fs::path(sourcePath), T)) {
+                newName = trimInput(newName);
+
+                if (newName.empty() ||
+                    newName.find_first_of("\\/:*?\"<>|") != string::npos) {
+                    cout << "\n  Invalid File Name. Please try again.\n";
+                    continue;
+                    }
+
+                clsTemplate T(newName, source.extension().string());
+
+                if (IndexManager.importTemplate(*category, source, T)) {
                     cout << "\n  Template imported successfully.\n";
-                }
-                else {
-                    cout << "\n  A Template with this name already exists.\n";
+                    break;
                 }
 
-                break;
+                cout << "\n  Unable to import Template. "
+                        "Check whether the name already exists "
+                        "or the file could not be copied.\n";
             }
         }
     }
@@ -390,7 +424,7 @@ void editTemplatePage(clsCategories& categories, int categoryId) {
         uiSection("Templates");
 
         for (int i = 0; i < (int)(templates.size()); i++) {
-            uiOption(to_string(i + 1), templates[i].getFullName());
+            uiOption(to_string(i + 1), templates[i].getName());
         }
 
         uiPrompt("Choose a template: ");
@@ -404,7 +438,7 @@ void editTemplatePage(clsCategories& categories, int categoryId) {
         }
 
         clsTemplate* T = category->getTemplate(
-            templates[templateChoice - 1].getFullName()
+            templates[templateChoice - 1].getName()
         );
 
         if (choice == 1) {
@@ -451,7 +485,7 @@ bool displayTemplatePage(string categoryName, clsTemplate T) {
         clearScreen();
         uiHeader("Display Template");
 
-        cout << "  Template: " << T.getFullName() << "\n\n";
+        cout << "  Template: " << T.getName() << "\n\n";
 
         uiSection("Template Content");
 
@@ -491,7 +525,7 @@ bool categoryPage(clsCategories& categories, int categoryId) {
         uiSection("Templates");
 
         for (int i = 0; i < (int)(templates.size()); i++) {
-            uiOption(to_string(i + 5), templates[i].getFullName());
+            uiOption(to_string(i + 5), templates[i].getName());
         }
 
         uiPrompt();

@@ -56,20 +56,27 @@ public:
         return true;
     }
     static bool copyTemplate(fs::path source, string categoryName, clsTemplate T) {
+        error_code error;
+
+        if (!fs::is_regular_file(source, error) || error) {
+            return false;
+        }
+
         if (templateNameExists(categoryName, T.getName())) {
             return false;
         }
 
-        clsFileSystemManager::createD(T_dir() / categoryName);
+        fs::create_directories(T_dir() / categoryName, error);
 
-        clsFileSystemManager::copyF(
+        if (error) {
+            return false;
+        }
+
+        return clsFileSystemManager::copyF(
             source,
             getTemplatePath(categoryName, T)
         );
-
-        return true;
     }
-
     static string readTemplate(string categoryName, clsTemplate T) {
         return clsFileSystemManager::readF(
             getTemplatePath(categoryName, T)

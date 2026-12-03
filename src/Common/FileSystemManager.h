@@ -17,7 +17,11 @@ public:
         file.write(content.data(), static_cast<streamsize>(content.size()));
         file.flush();
     }
-    static void copyF(const fs::path& source, const fs::path& destination) { fs::copy_file(source, destination); }
+    static bool copyF(const fs::path& source, const fs::path& destination) {
+        error_code error;
+        bool copied = fs::copy_file(source, destination, fs::copy_options::none, error);
+        return copied && !error;
+    }
     static void renameP(const fs::path& source, const fs::path& destination) { fs::rename(source, destination); }
     static void deleteF(const fs::path& path) { fs::remove(path); }
     static void deleteD(const fs::path& path) { fs::remove_all(path); }
