@@ -40,18 +40,23 @@ A substring-based search engine for finding code templates, categories, problem 
 <summary><strong>Click to view: Application Main Menu</strong></summary>
 
 ```text
-================================
-         CP WORKSPACE
-================================
++--------------------------------------------------+
+|       Competitive Programming Workspace         |
++--------------------------------------------------+
 
-1. Template Manager
-2. Daily Tracker
-3. Search
-4. Exit
+                   +-------------+
+                   |  Main menu  |
+                   +-------------+
 
-================================
-Choose an option:
-```
+  [1]  Template Manager
+  [2]  Daily Tracker
+  [3]  Search
+  [4]  Exit
+
+--------------------------------------------------
+
+  Choose an option: >
+````
 
 </details>
 
@@ -70,28 +75,28 @@ For example, **Data Structures** is a Category that contains Templates such as:
 <summary><strong>Click to view: Template Manager Menu</strong></summary>
 
 ```text
-================================
-       TEMPLATE MANAGER
-================================
++--------------------------------------------------+
+|                 Template manager                 |
++--------------------------------------------------+
 
-1. Search
-2. Add Category
-3. Edit Category
-4. Return to Main Menu
+  [1]  Search
+  [2]  Add Category
+  [3]  Edit Category
+  [4]  Return to Main Menu
 
---------------------------------
-         CATEGORIES
---------------------------------
+                  +-------------+
+                  |  Categories |
+                  +-------------+
 
-5. DP
-6. Strings
-7. Graphs
-8. Trees
+  [5]  DP
+  [6]  Strings
+  [7]  Graphs
+  [8]  Trees
 
---------------------------------
-Choose an option:
+--------------------------------------------------
+
+  Choose an option: >
 ```
-
 </details>
 
 ---
@@ -105,25 +110,26 @@ Example:
 <summary><strong>Click to view: Category Menu</strong></summary>
 
 ```text
-================================
-              DP
-================================
++--------------------------------------------------+
+|                        DP                        |
++--------------------------------------------------+
 
-1. Search
-2. Add Template
-3. Edit Template
-4. Return to Main Menu
+  [1]  Search
+  [2]  Add Template
+  [3]  Edit Template
+  [4]  Return to Main Menu
 
---------------------------------
-           TEMPLATES
---------------------------------
+                  +-------------+
+                  |  Templates  |
+                  +-------------+
 
-5. LIS.cpp
-6. LCS.cpp
-7. Knapsack.cpp
+  [5]  LIS.cpp
+  [6]  LCS.cpp
+  [7]  Knapsack.cpp
 
---------------------------------
-Choose an option:
+--------------------------------------------------
+
+  Choose an option: >
 ```
 
 </details>
@@ -151,27 +157,26 @@ Each Day also displays the **Total Minutes** spent solving problems during that 
 <summary><strong>Click to view: Day Page</strong></summary>
 
 ```text
-================================
-         DAILY TRACKER
-================================
++--------------------------------------------------+
+|                 Daily tracker                    |
++--------------------------------------------------+
 
-         11/27/2026
+  [1]  Search
+  [2]  Start Day
+  [3]  Need to Upsolve
+  [4]  Return to Main Menu
 
-Total Minutes: 125
---------------------------------
-1. Search
-2. Add Problem
-3. Edit Problem
-4. Return to Previous Page
-5. Return to Main Menu
+                     +--------+
+                     |  Days  |
+                     +--------+
 
---------------------------------
-         PROBLEMS
---------------------------------
+  [5]  11/27/2026
+  [6]  11/26/2026
+  [7]  11/25/2026
 
-[All problems and their details]
+--------------------------------------------------
 
---------------------------------
+  Choose an option: >
 ```
 
 </details>
@@ -186,25 +191,36 @@ You can also manage Days by adding, editing, and searching for Days.
 <summary><strong>Click to view: Daily Tracker Menu</strong></summary>
 
 ```text
-================================
-         DAILY TRACKER
-================================
++--------------------------------------------------+
+|                 Daily tracker                    |
++--------------------------------------------------+
 
-1. Search
-2. Start Day
-3. Need to Upsolve
-4. Return to Main Menu
+                  +--------------+
+                  |  11/27/2026  |
+                  +--------------+
 
---------------------------------
-            DAYS
---------------------------------
+  Total Minutes: 125
 
-5. 11/27/2026
-6. 11/26/2026
-7. 11/25/2026
+  [1]  Search
+  [2]  Add Problem
+  [3]  Edit Problem
+  [4]  Return to Previous Page
+  [5]  Return to Main Menu
 
---------------------------------
-Choose an option:
+                  +-------------+
+                  |  Problems   |
+                  +-------------+
+
+
+  Problem Link: [Problem URL]
+  State: Accepted
+  Time (minutes): 45
+  Topic: Binary Search
+  Notes: Binary Search on Answer
+
+--------------------------------------------------
+
+  Choose an option: >
 ```
 
 </details>
@@ -219,31 +235,33 @@ Example:
 <summary><strong>Click to view: Need to Upsolve Page</strong></summary>
 
 ```text
-================================
-         NEED TO UPSOLVE
-================================
++--------------------------------------------------+
+|                Need to upsolve                   |
++--------------------------------------------------+
 
-1. Return to Main Menu
+  [1]  Return to Main Menu
 
---------------------------------
+                +-------------------+
+                |  Pending Problems |
+                +-------------------+
 
-Total Problems: 5
+  Total Problems: 5
 
---------------------------------
+  [2]  Problem Link
+       Date: 11/27/2026
 
-2. Problem Link
-   Date: 11/27/2026
+  [3]  Problem Link
+       Date: 11/26/2026
 
-3. Problem Link
-   Date: 11/26/2026
+  [4]  Problem Link
+       Date: 11/25/2026
 
-4. Problem Link
-   Date: 11/25/2026
+  [5]  Problem Link
+       Date: 11/24/2026
 
-5. Problem Link
-   Date: 11/24/2026
+--------------------------------------------------
 
---------------------------------
+  Choose an option: >
 ```
 
 </details>
@@ -259,7 +277,7 @@ For example, when searching for `ree`, the search results can include `Segment T
 The search engine is very fast, with a time complexity of:
 
 \[
-O(m \log n)
+O(m log n)
 \]
 
 Where:

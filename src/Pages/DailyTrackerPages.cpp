@@ -114,7 +114,6 @@ bool dayPage(string date) {
             cout << "  No Problems recorded for this day.\n";
         }
         for (clsProblem P : problems) {
-            uiSection("Problem " + to_string(P.getId()));
             cout << "  Problem Link: " << P.getLink() << '\n';
             cout << "  State: " << P.getState() << '\n';
             if (P.getState() != "Upsolve") {
