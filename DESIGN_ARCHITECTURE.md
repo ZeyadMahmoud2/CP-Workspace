@@ -1,5 +1,9 @@
 # CP Workspace — Design Architecture
 
+**Version:** 1.1  
+**Last updated:** December 3, 2026  
+**Update scope:** Reflect the current modular source-code layout while preserving the agreed application and search architecture.
+
 A C++ console application designed to organize competitive programming templates and track daily problem-solving activity.
 
 > **Note:** `Requirements.md` is the source of truth for all user-visible behavior. This document defines the technical architecture and how the application's components work together.
@@ -46,6 +50,7 @@ CP Workspace/
 │
 ├── Data/
 │   ├── Templates/
+│   │   ├── Categories.txt
 │   │   └── DP/
 │   │       └── LIS.cpp
 │   │
@@ -82,8 +87,8 @@ The `Data/` directory contains the actual application data.
 **DailyTracker**
 
 - Each Day has its own directory named after its date.
-- Each Day contains a `Day.data` file.
-- `Day.data` stores the actual problem records and their information.
+- Each Day contains a `Day.txt` file.
+- `Day.txt` stores the actual problem records and their information.
 
 ### 2.3. Indexes Directory
 
@@ -540,9 +545,11 @@ When the application runs for the first time:
 2. Set the Workspace path to `Desktop/CP Workspace`.
 3. Create the required Data directories.
 4. Create the required Indexes directories.
-5. Create the initial registry files:
-   - `Categories.txt`
-   - `Days.txt`
+5. Create the initial empty files:
+   - `Data/DailyTracker/NeedToUpsolve.txt`
+   - `Data/Templates/Categories.txt`
+   - `Indexes/Templates/Categories.txt`
+   - `Indexes/DailyTracker/Days.txt`
 
 The application starts with an empty workspace.
 
@@ -565,7 +572,7 @@ At application startup:
 
 - Load all existing index files into RAM.
 - Keep the loaded indexes available during the application's execution.
-- Do not load all original Template files or all `Day.data` files into RAM.
+- Do not load all original Template files or all `Day.txt` files into RAM.
 
 Original files are loaded only when needed, such as:
 
@@ -610,12 +617,12 @@ Additional rules:
 
 | Operation | Required Changes |
 |---|---|
-| Add Day | Create its directory and `Day.data`, update `Days.txt`, and create its Day index |
-| Add Problem | Update `Day.data` and rebuild that Day's index |
-| Delete Problem | Update `Day.data` and rebuild that Day's index |
-| Edit Problem Topic | Update `Day.data` and rebuild that Day's index |
-| Edit Problem Notes | Update `Day.data` and rebuild that Day's index |
-| Edit Problem Time | Update `Day.data` only |
+| Add Day | Create its directory and `Day.txt`, update `Days.txt`, and create its Day index |
+| Add Problem | Update `Day.txt` and rebuild that Day's index |
+| Delete Problem | Update `Day.txt` and rebuild that Day's index |
+| Edit Problem Topic | Update `Day.txt` and rebuild that Day's index |
+| Edit Problem Notes | Update `Day.txt` and rebuild that Day's index |
+| Edit Problem Time | Update `Day.txt` only |
 | Remove from Need to Upsolve | Update Upsolve-list membership in the original data only |
 
 Additional rules:
@@ -646,14 +653,17 @@ The same principle applies to individual Days and their Problems.
 
 ## 7. Data Models and Problem Identity
 
-The application uses the following main data entities:
+The application uses the following data-model classes:
 
-| Model | Responsibility |
+| Class | Responsibility |
 |---|---|
-| `Category` | Represents a Template Category and its ID |
-| `Template` | Represents a Template file and its display name |
-| `Day` | Represents a recorded date and its Problems |
-| `Problem` | Represents an individual solved or pending Problem |
+| `clsTemplate` | Represents a Template file's name and extension. |
+| `clsCategory` | Represents one Category, its ID, name, and Templates. |
+| `clsCategories` | Holds the Category collection and the next Category ID. |
+| `clsProblem` | Represents one Problem and its saved details. |
+| `clsDay` | Represents one date, its Problems, and the next Problem ID. |
+| `clsUpsolveReference` | Identifies a Problem by its Day date and Problem ID. |
+| `clsNeedToUpsolve` | Holds the collection of Need to Upsolve references. |
 
 ### Problem IDs
 
@@ -675,61 +685,64 @@ A Problem can have:
 
 Removing a Problem from the Need to Upsolve list does not delete it from its original Day and does not change its State.
 
-This membership information must remain persistent independently of the Problem State.
+This membership information is persisted separately in `Data/DailyTracker/NeedToUpsolve.txt`.
 
 ---
 
 ## 8. Classes and Responsibilities
 
-The architecture follows **Composition over Inheritance**.
+The implementation follows **Composition over Inheritance**. The names below match the class and structure names used in the source code.
 
-### 8.1. Core
+### 8.1. Search Core
 
-| Class | Responsibility |
+| Class / Structure | Responsibility |
 |---|---|
-| `SuffixArray` | Build and search the Suffix Array |
-| `SearchableIndex` | Own the Corpus, Range Mapping, and Suffix Array |
-| `RangeEntry` | Represent a searchable text range and its associated record |
+| `clsCorpus` | Stores normalized searchable text and its range records. |
+| `clsRangeEntry` | Maps a Corpus text range to its source record ID and searchable field. |
+| `clsSuffixArray` | Builds the Suffix Array and locates matching suffix ranges. |
+| `clsSearchableIndex` | Combines the Corpus and Suffix Array and returns matching record IDs. |
 
 ### 8.2. Index Models
 
 | Class | Responsibility |
 |---|---|
-| `CategoriesIndex` | Store Category metadata and searchable Category names |
-| `CategoryTemplateIndex` | Store searchable Template data for one Category |
-| `DaysIndex` | Store the registry of existing Days |
-| `DayProblemsIndex` | Store searchable Problem data for one Day |
+| `clsCategoriesIndex` | Stores Category metadata and searchable Category names. |
+| `clsCategoryTemplateIndex` | Stores searchable Template data for one Category. |
+| `clsDaysIndex` | Stores the registry of existing Days. |
+| `clsDayProblemsIndex` | Stores searchable Problem data for one Day. |
 
 ### 8.3. Index Lifecycle
 
 | Class | Responsibility |
 |---|---|
-| `IndexBuilder` | Build or rebuild indexes from original data |
-| `IndexStorage` | Read and write index files |
-| `IndexManager` | Own indexes in RAM and coordinate their loading, updating, and rebuilding |
+| `clsIndexBuilder` | Builds or rebuilds indexes from original data. |
+| `clsIndexStorage` | Reads and writes the plain-text index files. |
+| `clsIndexManager` | Owns indexes in RAM and coordinates their loading, updating, and rebuilding. |
+
+A single global object named `IndexManager` is defined in `Search/Indexes/IndexManager.cpp` and is used by the application pages. The `clsIndexManager` class implementation is located in `Search/Indexes/IndexManager.h`.
 
 ### 8.4. Search Engines
 
 | Class | Responsibility |
 |---|---|
-| `clsTemplateSearchEngine` | Search Template filenames inside one Category |
-| `clsCategoriesSearchEngine` | Search Category names and collect Template search results |
-| `clsDaySearchEngine` | Search Topic and Notes inside one Day |
-| `clsDaysSearchEngine` | Collect Day search results and group them by Day |
-| `MainSearchEngine` | Dispatch the query to the selected global search engine |
+| `clsTemplateSearchEngine` | Searches Template filenames inside one Category. |
+| `clsCategoriesSearchEngine` | Searches Category names and collects Template search results. |
+| `clsDaySearchEngine` | Searches Topic and Notes inside one Day. |
+| `clsDaysSearchEngine` | Collects Day search results and groups them by Day. |
+| `clsMainSearchEngine` | Dispatches the query to the selected global search engine. |
 
-Each Search Engine uses the corresponding index managed by `clsIndexManager`.
-
-Local Search Engines operate on one index, while global Search Engines reuse the local engines to collect and organize results.
+Each Search Engine uses the corresponding index managed by `clsIndexManager`. Local Search Engines operate on one index, while global Search Engines reuse the local engines to collect and organize results.
 
 ### 8.5. Search Results
 
 | Structure | Responsibility |
 |---|---|
-| `clsTemplateMatch` | Store the local Template index position of a matching Template |
-| `clsCategorySearchGroup` | Group matching Templates under a Category and indicate whether the Category name matched |
-| `clsProblemMatch` | Store the original Problem ID of a matching Problem |
-| `clsDaySearchGroup` | Group matching Problems under their original Day date |
+| `clsCategoryIndexEntry` | Stores a Category ID and name in the Category index. |
+| `clsProblemIndexEntry` | Stores a Problem ID, Topic, and Notes in a Day index. |
+| `clsTemplateMatch` | Stores the local Template index position of a matching Template. |
+| `clsCategorySearchGroup` | Groups matching Templates under a Category and indicates whether the Category name matched. |
+| `clsProblemMatch` | Stores the original Problem ID of a matching Problem. |
+| `clsDaySearchGroup` | Groups matching Problems under their original Day date. |
 
 **Template Search Results**
 
@@ -739,151 +752,148 @@ Local Search Engines operate on one index, while global Search Engines reuse the
 - `CategoryNameMatched`
 - Matching Template references
 
-A Category appears when its name matches the query or at least one of its Templates matches.
-
-Only matching Templates are included in the group.
+A Category appears when its name matches the query or at least one of its Templates matches. Only matching Templates are included in the group.
 
 **Daily Tracker Search Results**
 
-`clsProblemMatch` contains the original `ProblemID`.
-
-`clsDaySearchGroup` contains:
-
-- `Date`
-- Matching Problem references
-
-The Day date and Problem ID together identify the original Problem.
+`clsProblemMatch` contains the original `ProblemID`. `clsDaySearchGroup` contains the Day `Date` and its matching Problem references. The Day date and Problem ID together identify the original Problem.
 
 Search Engines return result data. The corresponding application pages are responsible for displaying the results, retrieving full original records when required, and handling navigation.
-### 8.6. Template Manager Pages
 
-The Template Manager interface is implemented through page functions.
-Each function is responsible for displaying a specific page and handling
-the user's interactions.
+### 8.6. Common Services and Storage
 
-| Function | Responsibility |
+**Common services**
+
+- `clsFileSystemManager` provides the shared directory and file operations used by the application.
+- `WorkspacePaths.h/.cpp` exposes the workspace path and helper functions for the `Data/` and `Indexes/` locations. The `WORKSPACE` path is defined in `WorkspacePaths.cpp`.
+- `Utilities.h/.cpp` provides the current-date, text-normalization, multiline-input, and console-clearing functions.
+- `WorkspaceInitializer.h/.cpp` provides `init()`, which initializes the workspace.
+
+**Storage classes**
+
+| Class | Responsibility |
 |---|---|
-| `templateManagerPage` | Display Categories and provide access to Category management and Global Search |
-| `addCategoryPage` | Create a new Category |
-| `editCategoriesPage` | Rename or delete an existing Category |
-| `categoryPage` | Display Templates inside a Category and provide access to its operations |
-| `addTemplatePage` | Create a new Template or import an existing file |
-| `editTemplatePage` | Rename, remove, or edit a Template |
-| `displayTemplatePage` | Display the saved Template filename and content |
-| `categorySearchPage` | Search Template filenames inside one Category |
-| `templateSearchPage` | Search Category names and Template filenames globally |
+| `clsDayStorage` | Saves and loads one Day's data. |
+| `clsNeedToUpsolveStorage` | Saves and loads Need to Upsolve references. |
+| `clsDailyTrackerStorage` | Coordinates persistence operations for Daily Tracker actions. |
+| `clsTemplateStorage` | Creates, imports, reads, edits, renames, and deletes Template files. |
+| `clsCategoriesStorage` | Saves, loads, adds, renames, and deletes Categories. |
 
-**Search Integration**
-
-- `categorySearchPage` uses `clsTemplateSearchEngine`.
-- `templateSearchPage` uses `clsCategoriesSearchEngine`.
-- Both pages use the indexes managed by `clsIndexManager`.
-- Search result pages retrieve original Template records when required.
-- Search Engines return result data; page functions handle display and navigation.
-
-**Navigation Behavior**
-
-- Opening a Category from Global Search displays the normal Category Page.
-- Opening a Template from Search displays the normal Display Template Page.
-- Returning from Display Template opens the normal Category Page.
-- Returning from an opened Category or Template does not restore the previous Search Results page.
-
-The page functions use their return values to propagate a request
-to return to the application's Main Menu.
-### 8.7. Daily Tracker Pages
-
-The Daily Tracker interface is implemented through page functions.
-Each function is responsible for displaying a specific page and handling
-the user's interactions.
-
-| Function | Responsibility |
-|---|---|
-| `dailyTrackerPage` | Display recorded Days and provide access to Daily Tracker operations |
-| `dayPage` | Display a Day's Problems and Total Minutes |
-| `addProblemPage` | Add Accepted, Hint, or Upsolve Problems |
-| `editProblemPage` | Remove Problems or edit their Time, Topic, and Notes |
-| `needToUpsolvePage` | Display and manage pending Upsolve Problems |
-| `daySearchPage` | Search Topic and Notes inside one Day |
-| `daysSearchPage` | Search across all recorded Days and group matching Problems by Day |
-
-**Search Integration**
-
-- `daySearchPage` uses `clsDaySearchEngine`.
-- `daysSearchPage` uses `clsDaysSearchEngine`.
-- Both pages use the indexes managed by `clsIndexManager`.
-- Search result pages load the original Day records when full Problem details are required.
-- Search Engines return result data; page functions handle display and navigation.
-
-**Problem Management**
-
-- Accepted and Hint Problems store Link, State, Time, Topic, and Notes.
-- Upsolve Problems store Link and State only.
-- Adding an Upsolve Problem also adds its reference to the Need to Upsolve list.
-- Removing a Problem from Need to Upsolve does not delete it from its original Day.
-- Removing a Problem from its Day also removes its Need to Upsolve membership if present.
-- Editing Topic or Notes rebuilds the corresponding Day index.
-- Editing Time updates the original Day data only.
-
-**Navigation Behavior**
-
-- Opening a Day from Global Search displays the normal Day Page.
-- Returning from the opened Day goes to the Daily Tracker Main Page, not the Search Results page.
-- Local Day Search returns to the current Day Page.
-- The Need to Upsolve page returns to the Daily Tracker Main Page.
 ---
 
 ## 9. Source Code Organization
 
-The current implementation will be organized inside a single `src/main.cpp` file.
-
-The source code will follow this order:
+The implementation is organized into responsibility-based folders under `src/`. The folders separate shared services, data models, persistence, search, and console pages. The source layout is:
 
 ```text
-src/
-└── main.cpp
-    │
-    ├── 1. Libraries & Constants
-    │
-    ├── 2. File System Utilities
-    │
-    ├── 3. Desktop Path & Initialization
-    │
-    ├── 4. Data Models
-    │
-    ├── 5. Data Persistence
-    │
-    ├── 6. Normalization
-    │
-    ├── 7. RangeEntry & Corpus
-    │
-    ├── 8. SuffixArray
-    │
-    ├── 9. SearchableIndex
-    │
-    ├── 10. Index Models
-    │
-    ├── 11. IndexBuilder
-    │
-    ├── 12. IndexStorage
-    │
-    ├── 13. IndexManager
-    │
-    ├── 14. Search Results
-    │
-    ├── 15. Search Engines
-    │
-    ├── 16. Template Manager
-    │
-    ├── 17. Daily Tracker
-    │
-    ├── 18. Main Search & Navigation
-    │
-    └── 19. main()
+CP-Workspace/
+├── CMakeLists.txt
+│   
+└── src/
+    ├── main.cpp
+    ├── ProjectIncludes.h
+    ├── Common/
+    │   ├── Includes.h
+    │   ├── FileSystemManager.h
+    │   ├── Utilities.h
+    │   ├── Utilities.cpp
+    │   ├── WorkspacePaths.h
+    │   ├── WorkspacePaths.cpp
+    │   ├── WorkspaceInitializer.h
+    │   └── WorkspaceInitializer.cpp
+    ├── Models/
+    │   ├── Problem.h
+    │   ├── Day.h
+    │   ├── Template.h
+    │   ├── Category.h
+    │   └── Upsolve.h
+    ├── Storage/
+    │   ├── DayStorage.h
+    │   ├── NeedToUpsolveStorage.h
+    │   ├── DailyTrackerStorage.h
+    │   ├── TemplateStorage.h
+    │   └── CategoriesStorage.h
+    ├── Search/
+    │   ├── Core/
+    │   │   ├── Corpus.h
+    │   │   ├── SuffixArray.h
+    │   │   └── SearchableIndex.h
+    │   ├── Types/
+    │   │   └── IndexRecords.h
+    │   ├── Indexes/
+    │   │   ├── IndexModels.h
+    │   │   ├── IndexBuilder.h
+    │   │   ├── IndexStorage.h
+    │   │   ├── IndexManager.h
+    │   │   └── IndexManager.cpp
+    │   └── Engines/
+    │       ├── TemplateSearchEngine.h
+    │       ├── CategoriesSearchEngine.h
+    │       ├── DailyTrackerSearchEngines.h
+    │       └── MainSearchEngine.h
+    └── Pages/
+        ├── Pages.h
+        ├── TemplateManagerPages.cpp
+        ├── DailyTrackerPages.cpp
+        ├── SearchPages.cpp
+        └── MainMenu.cpp
 ```
 
-Each section is responsible for a specific part of the application.
+### 9.1. Folder Responsibilities
 
-The implementation starts with the foundational components and moves toward the higher-level modules.
+| Folder / File | Responsibility |
+|---|---|
+| `Common/` | Shared includes, file-system operations, workspace paths, utility functions, and workspace initialization. |
+| `Models/` | Application data models such as Problems, Days, Templates, Categories, and Upsolve references. |
+| `Storage/` | File persistence operations for the application data. |
+| `Search/Core/` | The Corpus, Suffix Array, and generic Searchable Index implementation. |
+| `Search/Types/` | Structures used to store index records and grouped search results. |
+| `Search/Indexes/` | Index models, index building, index serialization, index management, and the shared `IndexManager` object definition. |
+| `Search/Engines/` | Local, global, and main search engine implementations. |
+| `Pages/` | Console pages and page-level control flow for Template Manager, Daily Tracker, Search, and the Main Menu. |
+| `ProjectIncludes.h` | Central include file that brings together the common, model, storage, and search components. |
+| `main.cpp` | Application entry point. |
+
+### 9.2. Header and Source File Responsibilities
+
+The project does not use a strict one-class-per-file rule. Several related classes are kept together in one header, and many class methods are implemented directly inside their class definitions in `.h` files. In particular:
+
+- `Models/Category.h` contains `clsCategory` and `clsCategories`.
+- `Models/Upsolve.h` contains `clsUpsolveReference` and `clsNeedToUpsolve`.
+- `Search/Core/Corpus.h` contains `clsRangeEntry` and `clsCorpus`.
+- `Search/Indexes/IndexModels.h` contains the four index model classes.
+- `Search/Engines/DailyTrackerSearchEngines.h` contains `clsDaySearchEngine` and `clsDaysSearchEngine`.
+- The model, storage, search-core, index, and search-engine components are implemented primarily in headers.
+
+The `.cpp` files provide the application entry point, shared free-function definitions, the global index-manager object, and the console page implementations. `Pages/Pages.h` declares the page functions and includes `ProjectIncludes.h`.
+
+`WorkspacePaths.cpp` defines the global `WORKSPACE` path. `Search/Indexes/IndexManager.cpp` defines the single global `IndexManager` object. These global objects are declared for shared use rather than defined in multiple translation units.
+
+### 9.3. Application Entry Point
+
+`src/main.cpp` performs the startup sequence in this order:
+
+1. Calls `init()` to initialize the workspace.
+2. Calls `IndexManager.loadIndexes()` to load the search indexes.
+3. Calls `mainMenuPage()` to start the application interface.
+
+The original monolithic source is preserved separately at `Original/main.cpp` as a reference copy. It is not part of the CMake executable target.
+
+### 9.4. Build Configuration
+
+`CMakeLists.txt` defines the `cp_workspace` executable and compiles the following `.cpp` translation units:
+
+- `src/main.cpp`
+- `src/Common/WorkspacePaths.cpp`
+- `src/Common/Utilities.cpp`
+- `src/Common/WorkspaceInitializer.cpp`
+- `src/Search/Indexes/IndexManager.cpp`
+- `src/Pages/TemplateManagerPages.cpp`
+- `src/Pages/DailyTrackerPages.cpp`
+- `src/Pages/SearchPages.cpp`
+- `src/Pages/MainMenu.cpp`
+
+The current build configuration uses C++17, adds `src/` as a private include directory, links `shell32` and `ole32` on Windows, and applies static runtime link options when using MinGW. The application uses Windows APIs for workspace initialization.
 
 ---
 
