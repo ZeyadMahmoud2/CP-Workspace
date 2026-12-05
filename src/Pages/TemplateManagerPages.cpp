@@ -438,9 +438,13 @@ void editTemplatePage(clsCategories& categories, int categoryId) {
         }
 
         clsTemplate* T = category->getTemplate(
-            templates[templateChoice - 1].getName()
-        );
+      templates[templateChoice - 1].getFullName()
+  );
 
+        if (T == nullptr) {
+            cout << "\n  Template not found.\n";
+            continue;
+        }
         if (choice == 1) {
             string newName;
 
